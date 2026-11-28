@@ -187,6 +187,33 @@ The optional open command (explicit configuration takes precedence) runs only
 on Enter in the focused panel. The dashboard lends it the terminal and
 refreshes the panel when it returns. Only configure trusted programs.
 
+## Data and network
+
+Command Center has no accounts, telemetry or analytics. Its own working data
+stays on your machine, in a `command-center` folder inside each of these
+directories: `~/.config` (configuration and `modules.d` registrations),
+`~/.local/state` (`state.json`: seen catalog IDs, panel order, layout, theme),
+`~/.cache` (the downloaded catalog) and `~/.local/share` (private module
+installations under `packages`). The XDG variables override these defaults.
+A module keeps its own data where it chooses; Todo uses your user data directory.
+
+Network requests happen only when the catalog is opened or a module is installed:
+
+- `command-center catalog` and opening the module catalog (with `m`, or
+  automatically when no module is installed) request the catalog from
+  raw.githubusercontent.com. GitHub sees your IP address, as with
+  any download. Use `catalog --offline` or set `catalog_refresh = false` to stop this.
+- `command-center add <id>` downloads the module. Command modules come from
+  pinned GitHub release tarballs and are checked against a SHA-256 digest.
+  Python modules are fetched by pip or pipx from the catalog source.
+- Starting the dashboard with at least one module installed, `list`, `remove`
+  and `doctor` make no catalog requests.
+
+A command panel is a separate program that runs with your permissions. A Python
+panel or an optional question provider is an installed package that runs inside
+the Command Center process, and a provider receives panel text (up to 4000
+characters). Review what you install.
+
 ## Trust and troubleshooting
 
 The catalog is the trust root for installation sources. Review the source,

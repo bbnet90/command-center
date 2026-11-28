@@ -178,6 +178,7 @@ class Dashboard(App):
     #header > * {{ width: {PANEL_WIDTH}; max-width: 100%; }}
     #answer {{ height: auto; max-height: 5; overflow-y: auto; }}
     #body {{ width: 100%; align-horizontal: center; }}
+    #empty {{ width: {PANEL_WIDTH}; max-width: 100%; height: auto; padding: 1 2; color: $text-muted; }}
     #sections {{ layout: grid; grid-size: 1; grid-rows: auto; height: auto; width: {PANEL_WIDTH}; max-width: 100%; }}
     #sections.wide {{ grid-size: 2; width: {2 * PANEL_WIDTH}; }}
     Section {{ border: round $secondary; height: auto; min-height: 3; max-height: 12; padding: 0 1; }}
@@ -268,6 +269,7 @@ class Dashboard(App):
                         disabled=self.provider is None, max_length=500)
             yield Static(id="answer")
         with PanelBody(id="body", can_focus=False):
+            yield Static(id="empty")
             with Container(id="sections"):
                 yield from self.sections
         yield Static(Text(HINTS, no_wrap=True), id="hints")
@@ -280,8 +282,21 @@ class Dashboard(App):
         self.set_interval(60, self.clock)
         if self.refresh_seconds:
             self.set_interval(self.refresh_seconds, self.auto_refresh)
+        self.update_empty()
         for section in self.sections:
             section.reload()
+
+    def update_empty(self):
+        hint = self.base_screen.query_one("#empty", Static)
+        hint.display = not self.sections
+        if self.sections:
+            return
+        if not self.entries:
+            text = "Henüz kurulu panel yok.\nKataloğu açmak için m tuşuna bas."
+        else:
+            text = ("Gösterilecek panel seçilmedi.\nconfig.toml içindeki panels listesini kontrol et. "
+                    "Kurulu paneller için: command-center list")
+        hint.update(Text(text))
 
     def action_layout(self):
         self.preset = "single" if self.preset == "two-column" else "two-column"
@@ -332,6 +347,7 @@ class Dashboard(App):
         self.sections = [Section(k, self.entries[k]) for k in self.visible(read_order(), state.preferences())]
         await grid.mount(*self.sections)
         self.size_sections(self.base_screen.query_one(PanelBody))
+        self.update_empty()
         for section in self.sections:
             section.reload()
         self.clock()
