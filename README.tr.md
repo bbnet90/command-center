@@ -29,7 +29,7 @@ Enter ile kaynağı ve komutu incele, y ile kurulumu onayla.
 
 ## Veri ve ağ
 
-Command Center’ın hesap, telemetri veya analitik yoktur. Sakladığı her şey
+Command Center’ın hesap, telemetri veya analitik yoktur. Kendi çalışma verisi
 makinende kalır. Şu dizinlerin her birinde bir `command-center` klasörü
 kullanılır: `~/.config` (yapılandırma ve `modules.d` kayıtları),
 `~/.local/state` (`state.json`: görülen katalog kimlikleri, panel sırası,
@@ -37,19 +37,21 @@ yerleşim, tema), `~/.cache` (indirilen katalog) ve `~/.local/share` (özel mod�
 kurulumları). XDG değişkenleri bu varsayılanları değiştirir. Modül kendi
 verisini kendi seçtiği yerde tutar. Todo kullanıcı veri dizinini kullanır.
 
-Ağ isteği yalnızca sen istediğinde yapılır:
+Ağ isteği yalnızca katalog açıldığında veya modül kurulduğunda yapılır:
 
-- `command-center catalog` ve `m` ile modül kataloğunu açmak, kataloğu
-  raw.githubusercontent.com adresinden ister. GitHub, her indirmede olduğu gibi
+- `command-center catalog` ve modül kataloğunu açmak (`m` ile ya da hiç modül
+  kurulu değilse kendiliğinden), kataloğu raw.githubusercontent.com adresinden ister. GitHub, her indirmede olduğu gibi
   IP adresini görür. Kapatmak için `catalog --offline` kullan ya da
   `catalog_refresh = false` yaz.
 - `command-center add <id>` modülü indirir. Komut modülleri sabitlenmiş GitHub
   sürüm paketlerinden gelir ve SHA-256 ile doğrulanır. Python modüllerini pip
   veya pipx katalogdaki kaynaktan getirir.
-- Dashboard’u açmak, `list`, `remove` ve `doctor` katalog isteği yapmaz.
+- En az bir modül kuruluyken Dashboard’u açmak, `list`, `remove` ve `doctor`
+  katalog isteği yapmaz.
 
-Yapılandırdığın komut panelleri ve isteğe bağlı soru sağlayıcısı ayrı
-programlardır. Yerel veri alırlar (sağlayıcı panel metnini görür), ne yaptıklarını
+Komut paneli, senin yetkinle çalışan ayrı bir programdır. Python paneli veya
+isteğe bağlı soru sağlayıcısı, Command Center sürecinin içinde çalışan kurulu bir
+pakettir. Sağlayıcı panel metnini görür (en fazla 4000 karakter). Kurduğun şeyi
 kontrol et.
 
 ## Sorun giderme
