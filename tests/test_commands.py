@@ -104,9 +104,27 @@ def test_execution(catalog, capsys, action, plain, rc):
     if action == "add":
         assert "sürüme sabitlenmemiş" in out and "Bu işlem üçüncü taraf kod kurar." in out
         assert ("Kuruldu ve bağlandı." if rc == 0 else "panel kaydı bulunamadı") in out
+        assert "Elle kurmak için:" not in out
     else:
         assert calls[0][-3:] == ["uninstall", "-y", "Pkg-A"]
         assert "alpha, other" in out and "Dikkat" in out
+
+
+@pytest.mark.parametrize(("failure", "pipx"), [("exit", False), ("start", True)])
+def test_failed_install_shows_manual_command(catalog, capsys, failure, pipx):
+    env = (replace(ENV, prefix=Path("/pipx/venvs/command-center"), pipx=True)
+           if pipx else ENV)
+
+    def runner(argv, **kwargs):
+        if failure == "start":
+            raise FileNotFoundError("pipx not found")
+        return SimpleNamespace(returncode=1)
+
+    assert manage("add", "alpha", True, {}, env=env, runner=runner) == 1
+    output = capsys.readouterr().out
+    command = ("pipx inject command-center alpha-pkg" if pipx else
+               f"{ENV.executable} -m pip install alpha-pkg")
+    assert "Elle kurmak için:\n" + command in output
 
 
 def test_no_abbreviated_confirmation():
