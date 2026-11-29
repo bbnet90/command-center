@@ -139,7 +139,10 @@ ref = "1.0.0"
 `command-center add <id>` and `command-center remove <id>` show the exact
 package-manager command and ask for confirmation. Use `--yes` for unattended
 operation. Explicit installations let pip or pipx fetch third-party code and
-dependencies. Removal uninstalls the owning distribution and all of its panels.
+dependencies. If a Python panel install fails, the output also labels that
+environment-appropriate command as a manual retry. Run it in a terminal, then
+restart the dashboard to discover the panel. Removal uninstalls the owning
+distribution and all of its panels.
 
 ## Writing a module
 

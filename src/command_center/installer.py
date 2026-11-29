@@ -106,6 +106,11 @@ def report_orphan(source, env, runner, workdir, emit=line):
     emit("Kurulan paketin adı belirlenemedi.")
 
 
+def report_manual_install(operation, emit):
+    emit("Elle kurmak için:")
+    emit(shlex.join(operation.argv), plain=True)
+
+
 def manage(action, key, yes, entries, *, env=None, runner=None, emit=line, confirm=None, catalog=None) -> int:
     if action not in ("add", "remove"):
         raise ValueError("Unknown package operation")
@@ -204,8 +209,17 @@ def manage(action, key, yes, entries, *, env=None, runner=None, emit=line, confi
             return 0
         # An unrelated local directory must never shadow a registry project name.
         with tempfile.TemporaryDirectory() as workdir:
-            if runner(operation.argv, cwd=workdir).returncode:
+            try:
+                result = runner(operation.argv, cwd=workdir)
+            except (OSError, subprocess.SubprocessError) as exc:
+                emit(f"Paket işlemi başlatılamadı: {exc}")
+                if adding:
+                    report_manual_install(operation, emit)
+                return 1
+            if result.returncode:
                 emit("Paket işlemi başarısız.")
+                if adding:
+                    report_manual_install(operation, emit)
                 return 1
             check = runner([env.target_python, "-m", "command_center", "list", "--plain"],
                            cwd=workdir, capture_output=True, text=True)

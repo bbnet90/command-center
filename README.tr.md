@@ -45,7 +45,9 @@ Ağ isteği yalnızca katalog açıldığında veya modül kurulduğunda yapıl�
   `catalog_refresh = false` yaz.
 - `command-center add <id>` modülü indirir. Komut modülleri sabitlenmiş GitHub
   sürüm paketlerinden gelir ve SHA-256 ile doğrulanır. Python modüllerini pip
-  veya pipx katalogdaki kaynaktan getirir.
+  veya pipx katalogdaki kaynaktan getirir. Python paneli kurulumu başarısız
+  olursa çıktı, ortama uygun komutu elle yeniden çalıştırmak için ayrıca gösterir.
+  Komutu terminalde çalıştırdıktan sonra panelin bulunması için panoyu yeniden aç.
 - En az bir modül kuruluyken Dashboard’u açmak, `list`, `remove` ve `doctor`
   katalog isteği yapmaz.
 
