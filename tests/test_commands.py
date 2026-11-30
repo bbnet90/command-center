@@ -151,8 +151,8 @@ def test_interrupt(catalog, capsys):
 
 
 @pytest.mark.parametrize(("key", "repo", "ref"), [
-    ("inventory", "home-inventory", "9c431bfe9f7a135a0f75f45cf6909c265c6decc0"),
-    ("budget", "budget-stream", "e0a264904bee642e17c66c96526bd032b1f722bc"),
+    ("inventory", "home-inventory", "2229b373821713aed665f3c464b3499379f1a6c6"),
+    ("budget", "budget-stream", "0ef14fb9f138bbc56dd54e09589fab606a925dfa"),
 ])
 def test_bundled_add_preview(key, repo, ref, monkeypatch, capsys):
     monkeypatch.setattr(installer.Environment, "current", lambda: ENV)

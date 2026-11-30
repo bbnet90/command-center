@@ -6,7 +6,7 @@ title = "Evdeki Eşyalar"
 description = "Ev eşyalarını ve adetlerini yerel SQLite'ta tutar."
 kind = "panel"
 source = "git+https://github.com/bbnet90/home-inventory"
-ref = "9c431bfe9f7a135a0f75f45cf6909c265c6decc0"
+ref = "2229b373821713aed665f3c464b3499379f1a6c6"
 featured = true
 
 [[module]]
@@ -15,7 +15,7 @@ title = "Bütçe"
 description = "Aylık bütçe, gelir-gider ve günlük kullanılabilir para."
 kind = "panel"
 source = "git+https://github.com/bbnet90/budget-stream"
-ref = "e0a264904bee642e17c66c96526bd032b1f722bc"
+ref = "0ef14fb9f138bbc56dd54e09589fab606a925dfa"
 featured = true
 
 [[module]]
