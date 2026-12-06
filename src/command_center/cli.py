@@ -131,6 +131,53 @@ def main(argv=()) -> int:
     elif args.command in ("add", "remove"):
         from .installer import manage
         return manage(args.command, args.id, args.yes, entries)
+    elif args.command in ("updates", "update", "rollback"):
+        from . import updates
+        from .installer import Environment
+        selected_catalog = catalog_store.load_catalog()
+        rows = updates.check_updates(entries, selected_catalog)
+        if args.command == "updates":
+            for row in rows:
+                suffix = f" · {row.installed} → {row.available}" if row.available else ""
+                line(f"{row.id} · {row.status}{suffix}")
+                if row.detail:
+                    line(f"  {row.detail}")
+            return 0
+        if args.command == "rollback":
+            if args.id not in entries:
+                line("Bu modül kurulu değil.")
+                return 1
+            if not args.yes and (not sys.stdin.isatty()
+                                 or input(f"{args.id} önceki sürüme döndürülsün mü? [e/H] ").strip().casefold() != "e"):
+                line("İşlem iptal edildi.")
+                return 0
+            try:
+                revision = updates.rollback_one(args.id, python=Environment.current().target_python)
+                line(f"Geri alındı: {revision}")
+                return 0
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                line(f"Geri alma başarısız: {exc}")
+                return 1
+        targets = ([row for row in rows if row.status == "available"] if args.all
+                   else [row for row in rows if row.id == args.id and row.status == "available"])
+        if not targets:
+            line("Güncellenebilir modül bulunamadı.")
+            return 0
+        names = ", ".join(row.id for row in targets)
+        if not args.yes and (not sys.stdin.isatty()
+                             or input(f"Güncellenecek modüller: {names}. Devam? [e/H] ").strip().casefold() != "e"):
+            line("İşlem iptal edildi.")
+            return 0
+        failures = 0
+        for row in targets:
+            try:
+                revision = updates.update_one(row.id, entries[row.id],
+                    selected_catalog.modules[row.id], python=Environment.current().target_python)
+                line(f"{row.id} güncellendi: {revision}")
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                failures += 1
+                line(f"{row.id} güncellenemedi: {exc}")
+        return 1 if failures else 0
     elif args.command == "list":
         order = read_order()
         for key in sorted(entries):
