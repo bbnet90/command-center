@@ -258,7 +258,7 @@ def update(item, expected_program, runner):
                 archive.write_bytes(data)
                 argv = [*npm_cmd, "install", "--global", "--prefix", str(prefix), "--ignore-scripts",
                         "--offline", "--no-audit", "--no-fund", str(archive)]
-                if runner(argv, cwd=tmp).returncode:
+                if runner(argv, cwd=tmp, capture_output=True, text=True).returncode:
                     raise ValueError("npm kurulumu başarısız.")
                 row = dict(installation=token, version=version, title=item.title,
                            panel=[item.executable], open=[item.executable],
