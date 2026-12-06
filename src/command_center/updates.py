@@ -303,3 +303,26 @@ def rollback_one(key, *, python, runner=subprocess.run):
         _install(python, current_path, runner)
         raise
     return previous.get("revision")
+
+
+
+def forget(key):
+    """Discard retained binaries after a module is explicitly removed; keep user data."""
+    manifest = read_manifest()
+    record = manifest["modules"].pop(key, None)
+    if record is None:
+        return
+    write_manifest(manifest)
+    if isinstance(record, dict):
+        for slot in ("current", "previous"):
+            version = record.get(slot)
+            if not isinstance(version, dict):
+                continue
+            wheel = version.get("wheel")
+            if isinstance(wheel, str):
+                Path(wheel).unlink(missing_ok=True)
+            row = version.get("managed_row")
+            if isinstance(row, dict) and isinstance(row.get("installation"), str):
+                from .managed import prefixes
+                shutil.rmtree(prefixes(key) / row["installation"], ignore_errors=True)
+    shutil.rmtree(wheel_dir(key), ignore_errors=True)
