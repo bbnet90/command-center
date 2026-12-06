@@ -106,5 +106,6 @@ def test_update_all_cli_accepts_explicit_confirmation(monkeypatch):
     from command_center import cli
 
     monkeypatch.setattr(cli, "discover", lambda: {})
+    monkeypatch.setattr(cli.catalog_store, "refresh_result", lambda: None)
     monkeypatch.setattr(updates, "check_updates", lambda entries, catalog: [])
     assert cli.main(["update", "--all", "--yes"]) == 0
