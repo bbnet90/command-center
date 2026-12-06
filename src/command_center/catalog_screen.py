@@ -7,7 +7,7 @@ from textual.widgets import OptionList, RichLog, Static
 from textual.widgets.option_list import Option
 from textual.worker import get_current_worker
 
-from . import catalog_store, installer, state
+from . import catalog_store, installer, state, updates
 from .text import clean
 
 
@@ -28,7 +28,7 @@ class Confirmation(ModalScreen):
 
 class CatalogScreen(ModalScreen):
     BINDINGS = [("q", "app.quit", "Çık"), ("ctrl+c", "app.quit", "Çık"),
-                ("escape", "close", "Kapat"), ("x", "remove", "Kaldır")]
+                ("escape", "close", "Kapat"), ("x", "remove", "Kaldır"), ("u", "update", "Güncelle")]
     CSS = """
     CatalogScreen { padding: 1; background: $surface; }
     CatalogScreen RichLog { height: 1fr; border: round $secondary; }
@@ -49,11 +49,12 @@ class CatalogScreen(ModalScreen):
         yield OptionList()
         yield Static(id="source")
         yield RichLog(max_lines=1000, markup=False, highlight=False, wrap=True)
-        yield Static("Enter kur · x kaldır · Esc kapat")
+        yield Static("Enter kur · u güncelle · x kaldır · Esc kapat")
 
     def on_mount(self):
         self.catalog = catalog_store.load_catalog()
         self.seen = state.read_seen(self.catalog.modules)
+        self.update_rows = {row.id: row for row in updates.check_updates(self.entries, self.catalog)}
         self.result = catalog_store.RefreshResult(catalog_store.Status.DISABLED)
         self.populate()
         self.refresh_catalog()
@@ -67,6 +68,8 @@ class CatalogScreen(ModalScreen):
         options.clear_options()
         for item in sorted(self.catalog.modules.values(), key=lambda m: (not m.featured, m.id)):
             badge = "kurulu" if item.id in self.entries else "yeni" if item.id not in self.seen else ""
+            if self.update_rows.get(item.id) and self.update_rows[item.id].status == "available":
+                badge += " · güncelleme var"
             star = "★ " if item.featured else ""
             options.add_option(Option(Text(f"{star}{item.id} · {item.title} {badge}\n{item.description}"),
                                       id=item.id))
@@ -90,6 +93,7 @@ class CatalogScreen(ModalScreen):
     def refreshed(self, result, catalog):
         if self.is_mounted:
             self.result, self.catalog = result, catalog
+            self.update_rows = {row.id: row for row in updates.check_updates(self.entries, self.catalog)}
             self.populate()
 
     def selection(self):
@@ -114,6 +118,12 @@ class CatalogScreen(ModalScreen):
         key = self.selection()
         if key in self.entries:
             self.start("remove", key)
+
+    def action_update(self):
+        key = self.selection()
+        row = self.update_rows.get(key)
+        if row and row.status == "available":
+            self.start("update", key)
 
     def start(self, action, key):
         if not self.busy:
@@ -152,10 +162,25 @@ class CatalogScreen(ModalScreen):
             return self.runner(argv, emit=emit, **kwargs)
 
         try:
-            code = installer.manage(action, key, False, self.entries, runner=run,
-                                    emit=emit, confirm=confirm, catalog=catalog)
-            if confirmed and code == 0:
+            if action == "update":
+                row = self.update_rows.get(key)
+                if row is None or row.status != "available":
+                    emit("Bu modül için güncelleme bulunamadı.")
+                    return
+                emit(f"{key}: {row.installed} → {row.available}")
+                emit("Güncelleme öncesi ve sonrası wheel hazırlanacak; bağımlılıklar değişirse işlem durdurulacak.")
+                if not confirm():
+                    emit("İşlem iptal edildi.")
+                    return
+                from .installer import Environment
+                updates.update_one(key, self.entries[key], catalog.modules[key],
+                                   python=Environment.current().target_python)
                 self.app.call_from_thread(self.installed)
+            else:
+                code = installer.manage(action, key, False, self.entries, runner=run,
+                                        emit=emit, confirm=confirm, catalog=catalog)
+                if confirmed and code == 0:
+                    self.app.call_from_thread(self.installed)
         except Exception:
             emit("Paket işlemi gerçekleştirilemedi.")
         finally:
