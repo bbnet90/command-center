@@ -99,3 +99,12 @@ def test_managed_update_status_uses_installed_checksum(tmp_path, monkeypatch):
     rows = updates.check_updates({"todo": object()}, Catalog({"todo": item}, None))
     assert rows[0].status == "available"
     assert rows[0].installed == "b" * 64
+
+
+
+def test_update_all_cli_accepts_explicit_confirmation(monkeypatch):
+    from command_center import cli
+
+    monkeypatch.setattr(cli, "discover", lambda: {})
+    monkeypatch.setattr(updates, "check_updates", lambda entries, catalog: [])
+    assert cli.main(["update", "--all", "--yes"]) == 0
