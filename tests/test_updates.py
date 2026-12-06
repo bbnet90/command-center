@@ -65,7 +65,7 @@ def test_rollback_swaps_current_and_previous_wheels(tmp_path, monkeypatch):
     installed = []
     monkeypatch.setattr(updates, "_install", lambda python, wheel, runner: installed.append(wheel))
     assert updates.rollback_one("sample", python="python") == "b" * 40
-    assert installed == [str(previous)]
+    assert installed == [previous]
     assert manifest["modules"]["sample"]["current"]["revision"] == "b" * 40
     assert manifest["modules"]["sample"]["previous"]["revision"] == "a" * 40
 
