@@ -77,6 +77,6 @@ Dashboard’da Todo paneline odaklanıp Enter ile aç, q ile dön.
 Çatı paketin özetini doğrular, npm betiklerini kapatıp çevrimdışı kurar ve
 kurulan programı bir kez çalıştırarak format-1 tarifini okur. Yalnızca
 güvendiğin modülleri kur. Kayıtlar yapılandırma dizinindeki `modules.d`
-altindadir. `command-center remove todo` özel kurulumu kaldırır. Todo v1.1.0,
+altındadır. `command-center remove todo` özel kurulumu kaldırır. Todo v1.1.0,
 kullanıcı veri dizinindeki görev listesini bağımsız Todo ile paylaşır.
 Paneli kaldırıp yeniden kurduğunda görevlerin korunur.
