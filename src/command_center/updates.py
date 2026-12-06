@@ -42,6 +42,19 @@ def wheel_dir(key):
     return cache_dir() / "module-versions" / key
 
 
+def _wheel_path(key, value):
+    if not isinstance(value, str):
+        return None
+    try:
+        path = Path(value).resolve()
+        parent = wheel_dir(key).resolve()
+    except OSError:
+        return None
+    if path.parent != parent or not re.fullmatch(r"[0-9a-f]{40,64}\\.whl", path.name):
+        return None
+    return path
+
+
 def read_manifest():
     try:
         value = json.loads(manifest_path().read_text(encoding="utf-8"))
@@ -132,8 +145,9 @@ def check_updates(entries, catalog=None):
         if not installed and isinstance(current, dict):
             installed = current.get("revision")
             installed_source = current.get("source")
-        if not installed or not installed_source:
-            result.append(Update(key, "unknown", installed, target,
+        if (not isinstance(installed, str) or not _SHA.fullmatch(installed)
+                or not isinstance(installed_source, str) or not installed_source):
+            result.append(Update(key, "unknown", installed if isinstance(installed, str) else None, target,
                                  "Kurulu commit veya kaynak güvenilir biçimde belirlenemedi."))
         elif installed_source.rstrip("/").removesuffix(".git") != source.rstrip("/").removesuffix(".git"):
             result.append(Update(key, "source-changed", installed, target,
@@ -218,7 +232,8 @@ def update_one(key, entry, module, *, python, runner=subprocess.run):
                  else direct_revision)
     installed_source = (saved_current.get("source") if isinstance(saved_current, dict)
                         else direct_source)
-    if not name or not installed or not installed_source:
+    if (not name or not isinstance(installed, str) or not _SHA.fullmatch(installed)
+            or not isinstance(installed_source, str) or not installed_source):
         raise ValueError("Kurulu commit veya kaynak doğrulanamadı; güncelleme durduruldu.")
     if installed_source.rstrip("/").removesuffix(".git") != source.rstrip("/").removesuffix(".git"):
         raise ValueError("Kaynak adresi değişmiş; güncelleme engellendi.")
@@ -227,8 +242,9 @@ def update_one(key, entry, module, *, python, runner=subprocess.run):
     with tempfile.TemporaryDirectory(prefix="cc-update-") as temporary:
         temp = Path(temporary)
         saved_wheel = saved_current.get("wheel") if isinstance(saved_current, dict) else None
-        if isinstance(saved_wheel, str) and Path(saved_wheel).is_file():
-            old_wheel = Path(saved_wheel)
+        retained_wheel = _wheel_path(key, saved_wheel)
+        if retained_wheel is not None and retained_wheel.is_file():
+            old_wheel = retained_wheel
         else:
             old_wheel = _build_wheel(python, installed_source, installed, temp / "old", runner)
         new_wheel = _build_wheel(python, source, target, temp / "new", runner)
@@ -292,9 +308,10 @@ def rollback_one(key, *, python, runner=subprocess.run):
             restore_record(key, old_row)
             raise
         return previous.get("revision")
-    current_path, previous_path = current.get("wheel"), previous.get("wheel")
-    if not all(isinstance(p, str) and Path(p).is_file() for p in (current_path, previous_path)):
-        raise ValueError("Saklanan wheel dosyası eksik; kurulum değiştirilmedi.")
+    current_path = _wheel_path(key, current.get("wheel"))
+    previous_path = _wheel_path(key, previous.get("wheel"))
+    if not all(p is not None and p.is_file() for p in (current_path, previous_path)):
+        raise ValueError("Saklanan wheel dosyası eksik veya geçersiz; kurulum değiştirilmedi.")
     _install(python, previous_path, runner)
     record["current"], record["previous"] = previous, current
     try:
@@ -321,14 +338,15 @@ def forget(key):
             version = record.get(slot)
             if not isinstance(version, dict):
                 continue
-            wheel = version.get("wheel")
-            if isinstance(wheel, str):
+            wheel = _wheel_path(key, version.get("wheel"))
+            if wheel is not None:
                 try:
-                    Path(wheel).unlink(missing_ok=True)
+                    wheel.unlink(missing_ok=True)
                 except OSError:
                     pass
             row = version.get("managed_row")
-            if isinstance(row, dict) and isinstance(row.get("installation"), str):
+            if (isinstance(row, dict) and isinstance(row.get("installation"), str)
+                    and re.fullmatch(r"[0-9a-f]{32}", row["installation"])):
                 from .managed import prefixes
                 shutil.rmtree(prefixes(key) / row["installation"], ignore_errors=True)
     shutil.rmtree(wheel_dir(key), ignore_errors=True)
