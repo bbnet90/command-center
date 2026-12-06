@@ -312,7 +312,10 @@ def forget(key):
     record = manifest["modules"].pop(key, None)
     if record is None:
         return
-    write_manifest(manifest)
+    try:
+        write_manifest(manifest)
+    except OSError:
+        return
     if isinstance(record, dict):
         for slot in ("current", "previous"):
             version = record.get(slot)
@@ -320,7 +323,10 @@ def forget(key):
                 continue
             wheel = version.get("wheel")
             if isinstance(wheel, str):
-                Path(wheel).unlink(missing_ok=True)
+                try:
+                    Path(wheel).unlink(missing_ok=True)
+                except OSError:
+                    pass
             row = version.get("managed_row")
             if isinstance(row, dict) and isinstance(row.get("installation"), str):
                 from .managed import prefixes
