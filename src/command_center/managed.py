@@ -289,6 +289,8 @@ def update(item, expected_program, runner):
 
 def restore_record(key, row):
     """Switch a managed module to a previously verified installation token."""
-    entry_from(row, key, Processes())
+    entry = entry_from(row, key, Processes())
+    if not Path(entry.argv[0]).is_file():
+        raise ValueError("Önceki komut modülünün kurulum dosyası eksik.")
     content = "".join(f"{k} = {json.dumps(v, ensure_ascii=False)}\\n" for k, v in row.items())
     atomic_write(record(key), content.encode())
