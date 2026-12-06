@@ -174,7 +174,7 @@ def install(item, runner):
                 archive.write_bytes(data)
                 argv = [*npm_cmd, "install", "--global", "--prefix", str(prefix), "--ignore-scripts",
                         "--offline", "--no-audit", "--no-fund", str(archive)]
-                if runner(argv, cwd=tmp).returncode:
+                if runner(argv, cwd=tmp, capture_output=True, text=True).returncode:
                     raise ValueError("npm kurulumu başarısız.")
                 row = dict(installation=token, version=version, title=item.title,
                            panel=[item.executable], open=[item.executable],
@@ -240,8 +240,8 @@ def update(item, expected_program, runner):
         if old.get("source") != item.source or old.get("sha256") is None:
             raise ValueError("Mevcut kurulumda güvenilir kaynak/checksum kaydı yok; otomatik güncelleme engellendi.")
         old_entry = entry_from(old, item.id, Processes())
-        if old_entry.argv[0] != expected_program:
-            raise ValueError("Modül kaydı değişti; listeyi yenileyin.")
+        if old_entry.argv[0] != expected_program or not Path(expected_program).is_file():
+            raise ValueError("Modül kaydı değişti veya kurulu dosya eksik; listeyi yenileyin.")
         try:
             data = download(item.source)
         except HTTPException as exc:
