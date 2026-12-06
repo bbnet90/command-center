@@ -278,7 +278,7 @@ def update(item, expected_program, runner):
                         raise ValueError("Modül komutu katalogla uyuşmuyor.")
                 row.update({k: descriptor.get(k) for k in ("title", "panel", "open")})
                 entry_from(row, item.id, entry.processes)
-                content = "".join(f"{k} = {json.dumps(v, ensure_ascii=False)}\\n" for k, v in row.items())
+                content = "".join(f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in row.items())
                 atomic_write(path, content.encode())
                 return old, row
         except BaseException:
@@ -292,5 +292,5 @@ def restore_record(key, row):
     entry = entry_from(row, key, Processes())
     if not Path(entry.argv[0]).is_file():
         raise ValueError("Önceki komut modülünün kurulum dosyası eksik.")
-    content = "".join(f"{k} = {json.dumps(v, ensure_ascii=False)}\\n" for k, v in row.items())
+    content = "".join(f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in row.items())
     atomic_write(record(key), content.encode())
