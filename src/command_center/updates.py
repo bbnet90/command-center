@@ -210,7 +210,9 @@ def update_one(key, entry, module, *, python, runner=subprocess.run):
             raise
         if isinstance(previous_previous, dict):
             old_row_data = previous_previous.get("managed_row")
-            if isinstance(old_row_data, dict) and isinstance(old_row_data.get("installation"), str):
+            if (isinstance(old_row_data, dict)
+                    and isinstance(old_row_data.get("installation"), str)
+                    and re.fullmatch(r"[0-9a-f]{32}", old_row_data["installation"])):
                 shutil.rmtree(prefixes(key) / old_row_data["installation"], ignore_errors=True)
         return new_row["sha256"]
     source, target = _target(module)
@@ -281,9 +283,9 @@ def update_one(key, entry, module, *, python, runner=subprocess.run):
             previous_path.unlink(missing_ok=True)
         raise
     if isinstance(prior_previous, dict):
-        old_path = prior_previous.get("wheel")
-        if isinstance(old_path, str) and old_path not in (str(current_path), str(previous_path)):
-            Path(old_path).unlink(missing_ok=True)
+        old_path = _wheel_path(key, prior_previous.get("wheel"))
+        if old_path is not None and old_path not in (current_path, previous_path):
+            old_path.unlink(missing_ok=True)
     return target
 
 
