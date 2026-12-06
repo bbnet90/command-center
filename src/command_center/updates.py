@@ -123,6 +123,12 @@ def check_updates(entries, catalog=None):
         name, installed_source, installed = _dist_info(entry)
         record = saved.get(key, {})
         current = record.get("current") if isinstance(record, dict) else None
+        if (installed and isinstance(current, dict)
+                and isinstance(current.get("revision"), str)
+                and installed != current["revision"]):
+            result.append(Update(key, "state-mismatch", installed, target,
+                                 "Kurulu VCS sürümü saklanan kayıtla uyuşmuyor; elle inceleme gerekli."))
+            continue
         if not installed and isinstance(current, dict):
             installed = current.get("revision")
             installed_source = current.get("source")
