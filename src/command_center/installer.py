@@ -237,7 +237,8 @@ def manage(action, key, yes, entries, *, env=None, runner=None, emit=line, confi
             return 1
         if not adding:
             from .updates import forget
-            forget(key)
+            for module_key in (affected if not managed else [key]):
+                forget(module_key)
         emit("Kuruldu ve bağlandı." if adding else "Paket kaldırıldı.")
         return 0
     except (EOFError, KeyboardInterrupt):
