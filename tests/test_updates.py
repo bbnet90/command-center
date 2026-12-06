@@ -86,3 +86,21 @@ def test_rollback_refuses_missing_wheel(tmp_path, monkeypatch):
         assert "eksik" in str(exc)
     else:
         raise AssertionError("rollback should fail when a wheel is missing")
+
+
+
+def test_managed_update_status_uses_installed_checksum(tmp_path, monkeypatch):
+    from command_center.paths import config_dir
+    from command_center.catalog import Module
+
+    monkeypatch.setattr(updates, "config_dir", lambda: tmp_path)
+    directory = tmp_path / "modules.d"
+    directory.mkdir()
+    source = "https://github.com/example/todo/releases/download/v1/todo.tgz"
+    (directory / "todo.toml").write_text(
+        'source = "' + source + '"\\nsha256 = "' + "b" * 64 + '"\\n', encoding="utf-8")
+    item = Module("todo", "Todo", "Tasks", "command", source, installer="npm-tarball",
+                  sha256="a" * 64, executable="todo")
+    rows = updates.check_updates({"todo": object()}, Catalog({"todo": item}, None))
+    assert rows[0].status == "available"
+    assert rows[0].installed == "b" * 64
