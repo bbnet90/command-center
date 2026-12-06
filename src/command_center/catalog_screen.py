@@ -28,7 +28,7 @@ class Confirmation(ModalScreen):
 
 class CatalogScreen(ModalScreen):
     BINDINGS = [("q", "app.quit", "Çık"), ("ctrl+c", "app.quit", "Çık"),
-                ("escape", "close", "Kapat"), ("x", "remove", "Kaldır"), ("u", "update", "Güncelle")]
+                ("escape", "close", "Kapat"), ("x", "remove", "Kaldır"), ("u", "update", "Güncelle"), ("b", "rollback", "Geri al")]
     CSS = """
     CatalogScreen { padding: 1; background: $surface; }
     CatalogScreen RichLog { height: 1fr; border: round $secondary; }
@@ -49,7 +49,7 @@ class CatalogScreen(ModalScreen):
         yield OptionList()
         yield Static(id="source")
         yield RichLog(max_lines=1000, markup=False, highlight=False, wrap=True)
-        yield Static("Enter kur · u güncelle · x kaldır · Esc kapat")
+        yield Static("Enter kur · u güncelle · b geri al · x kaldır · Esc kapat")
 
     def on_mount(self):
         self.catalog = catalog_store.load_catalog()
@@ -125,6 +125,12 @@ class CatalogScreen(ModalScreen):
         if row and row.status == "available":
             self.start("update", key)
 
+    def action_rollback(self):
+        key = self.selection()
+        record = updates.read_manifest()["modules"].get(key, {})
+        if isinstance(record, dict) and isinstance(record.get("previous"), dict):
+            self.start("rollback", key)
+
     def start(self, action, key):
         if not self.busy:
             self.busy = True
@@ -162,19 +168,25 @@ class CatalogScreen(ModalScreen):
             return self.runner(argv, emit=emit, **kwargs)
 
         try:
-            if action == "update":
-                row = self.update_rows.get(key)
-                if row is None or row.status != "available":
-                    emit("Bu modül için güncelleme bulunamadı.")
-                    return
-                emit(f"{key}: {row.installed} → {row.available}")
-                emit("Güncelleme öncesi ve sonrası wheel hazırlanacak; bağımlılıklar değişirse işlem durdurulacak.")
+            if action in ("update", "rollback"):
+                if action == "update":
+                    row = self.update_rows.get(key)
+                    if row is None or row.status != "available":
+                        emit("Bu modül için güncelleme bulunamadı.")
+                        return
+                    emit(f"{key}: {row.installed} → {row.available}")
+                    emit("Güncelleme öncesi ve sonrası wheel hazırlanacak; bağımlılıklar değişirse işlem durdurulacak.")
+                else:
+                    emit(f"{key} önceki sürüme döndürülecek.")
                 if not confirm():
                     emit("İşlem iptal edildi.")
                     return
                 from .installer import Environment
-                updates.update_one(key, self.entries[key], catalog.modules[key],
-                                   python=Environment.current().target_python)
+                if action == "update":
+                    updates.update_one(key, self.entries[key], catalog.modules[key],
+                                       python=Environment.current().target_python)
+                else:
+                    updates.rollback_one(key, python=Environment.current().target_python)
                 self.app.call_from_thread(self.installed)
             else:
                 code = installer.manage(action, key, False, self.entries, runner=run,
