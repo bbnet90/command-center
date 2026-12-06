@@ -175,8 +175,9 @@ def update_one(key, entry, module, *, python, runner=subprocess.run):
             old_wheel = _build_wheel(python, installed_source, installed, temp / "old", runner)
         new_wheel = _build_wheel(python, source, target, temp / "new", runner)
         old_meta, new_meta = _wheel_metadata(old_wheel), _wheel_metadata(new_wheel)
-        if normalized(old_meta[0] or "") != normalized(name):
-            raise ValueError("Mevcut sürümün paket kimliği uyuşmuyor.")
+        if (normalized(old_meta[0] or "") != normalized(name)
+                or normalized(new_meta[0] or "") != normalized(name)):
+            raise ValueError("Paket kimliği değişmiş; güncelleme engellendi.")
         if old_meta[2] != new_meta[2]:
             raise ValueError("Bağımlılıklar değişmiş; güvenli geri alma garanti edilemiyor.")
         current_path = base / f"{installed}.whl"
@@ -192,16 +193,23 @@ def update_one(key, entry, module, *, python, runner=subprocess.run):
                 previous_path.unlink(missing_ok=True)
             raise
     prior_previous = record.get("previous") if isinstance(record, dict) else None
-    if isinstance(prior_previous, dict):
-        old_path = prior_previous.get("wheel")
-        if isinstance(old_path, str):
-            Path(old_path).unlink(missing_ok=True)
     manifest["modules"][key] = {
         "source": source,
         "current": {"revision": target, "source": source, "wheel": str(previous_path)},
         "previous": {"revision": installed, "source": installed_source, "wheel": str(current_path)},
     }
-    write_manifest(manifest)
+    try:
+        write_manifest(manifest)
+    except OSError:
+        try:
+            _install(python, current_path, runner)
+        finally:
+            previous_path.unlink(missing_ok=True)
+        raise
+    if isinstance(prior_previous, dict):
+        old_path = prior_previous.get("wheel")
+        if isinstance(old_path, str) and old_path not in (str(current_path), str(previous_path)):
+            Path(old_path).unlink(missing_ok=True)
     return target
 
 
