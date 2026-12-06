@@ -215,6 +215,11 @@ def update_one(key, entry, module, *, python, runner=subprocess.run):
                     and re.fullmatch(r"[0-9a-f]{32}", old_row_data["installation"])):
                 shutil.rmtree(prefixes(key) / old_row_data["installation"], ignore_errors=True)
         return new_row["sha256"]
+    from .installer import Environment
+    environment = Environment.current()
+    if (environment.managed and environment.prefix == environment.base_prefix
+            and not environment.uses_pipx):
+        raise ValueError("Sistem Python ortamı yönetiliyor; güncelleme için Command Center'ı pipx veya sanal ortamda çalıştırın.")
     source, target = _target(module)
     if target is None:
         raise ValueError("Bu modül güvenli biçimde güncellenemiyor.")
@@ -319,6 +324,11 @@ def rollback_one(key, *, python, runner=subprocess.run):
             restore_record(key, old_row)
             raise
         return previous.get("revision")
+    from .installer import Environment
+    environment = Environment.current()
+    if (environment.managed and environment.prefix == environment.base_prefix
+            and not environment.uses_pipx):
+        raise ValueError("Sistem Python ortamı yönetiliyor; geri alma için Command Center'ı pipx veya sanal ortamda çalıştırın.")
     current_path = _wheel_path(key, current.get("wheel"))
     previous_path = _wheel_path(key, previous.get("wheel"))
     if not all(p is not None and p.is_file() for p in (current_path, previous_path)):
