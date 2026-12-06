@@ -31,7 +31,7 @@ input or output and `command-center --plain` select the static snapshot.
 | [ / ] | Move the focused panel earlier / later |
 | Enter | Open the focused panel's optional program, or submit a question in the input |
 | l / t | Cycle the layout / built-in theme |
-| m | Open the module catalog; Enter previews installation, x previews removal |
+| m | Open the module catalog; Enter installs, u updates, b rolls back, x removes |
 | y | Confirm the displayed package operation |
 | Esc | Dismiss the modal or discard a pending model answer |
 | ? | Show keyboard help |
@@ -144,6 +144,17 @@ environment-appropriate command as a manual retry. Run it in a terminal, then
 restart the dashboard to discover the panel. Removal uninstalls the owning
 distribution and all of its panels.
 
+Check revisions with `command-center updates`, update one module with
+`command-center update <id>`, or update all eligible modules with
+`command-center update --all`. Each operation asks for confirmation; `--yes`
+skips the prompt. `command-center rollback <id>` swaps to the retained previous
+revision. The manager keeps only the current and previous versions. Python
+panels are built into cached wheels; updates are blocked when runtime dependency
+declarations differ. Catalog command modules retain two private installation
+prefixes. Module data is stored separately and is not replaced by an update or
+rollback. A revision without trustworthy commit/checksum metadata is reported
+as unknown rather than guessed.
+
 ## Writing a module
 
 Run `command-center new example` to create a standalone package. Use
@@ -200,13 +211,14 @@ directories: `~/.config` (configuration and `modules.d` registrations),
 installations under `packages`). The XDG variables override these defaults.
 A module keeps its own data where it chooses; Todo uses your user data directory.
 
-Network requests happen only when the catalog is opened or a module is installed:
+Network requests happen when the catalog is opened, a module is installed, or an update is built/downloaded:
 
 - `command-center catalog` and opening the module catalog (with `m`, or
   automatically when no module is installed) request the catalog from
   raw.githubusercontent.com. GitHub sees your IP address, as with
   any download. Use `catalog --offline` or set `catalog_refresh = false` to stop this.
-- `command-center add <id>` downloads the module. Command modules come from
+- `command-center add <id>` downloads the module.
+- `command-center update` builds or downloads the pinned revision after confirmation. Python wheel builds may fetch build-system requirements; command-module updates download a verified release archive. Command modules come from
   pinned GitHub release tarballs and are checked against a SHA-256 digest.
   Python modules are fetched by pip or pipx from the catalog source.
 - Starting the dashboard with at least one module installed, `list`, `remove`
