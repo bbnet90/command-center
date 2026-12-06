@@ -1,7 +1,3 @@
-import json
-from pathlib import Path
-from types import SimpleNamespace
-
 from command_center import updates
 from command_center.catalog import Module
 from command_center.catalog_store import Catalog
@@ -68,7 +64,7 @@ def test_rollback_swaps_current_and_previous_wheels(tmp_path, monkeypatch):
     installed = []
     monkeypatch.setattr(updates, "_install", lambda python, wheel, runner: installed.append(wheel))
     assert updates.rollback_one("sample", python="python") == "b" * 40
-    assert installed == [previous]
+    assert installed == [str(previous)]
     assert manifest["modules"]["sample"]["current"]["revision"] == "b" * 40
     assert manifest["modules"]["sample"]["previous"]["revision"] == "a" * 40
 
@@ -90,7 +86,6 @@ def test_rollback_refuses_missing_wheel(tmp_path, monkeypatch):
 
 
 def test_managed_update_status_uses_installed_checksum(tmp_path, monkeypatch):
-    from command_center.paths import config_dir
     from command_center.catalog import Module
 
     monkeypatch.setattr(updates, "config_dir", lambda: tmp_path)
