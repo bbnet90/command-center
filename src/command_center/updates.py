@@ -50,7 +50,7 @@ def _wheel_path(key, value):
         parent = wheel_dir(key).resolve()
     except OSError:
         return None
-    if path.parent != parent or not re.fullmatch(r"[0-9a-f]{40,64}\\.whl", path.name):
+    if path.parent != parent or not re.fullmatch(r"[0-9a-f]{40,64}\.whl", path.name):
         return None
     return path
 
