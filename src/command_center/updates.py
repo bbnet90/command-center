@@ -17,7 +17,7 @@ import zipfile
 
 from .catalog import Module
 from .distributions import normalized
-from .paths import cache_dir, state_dir
+from .paths import cache_dir, config_dir, state_dir
 from .plugins import distribution_name
 from .storage import atomic_write
 
@@ -96,6 +96,25 @@ def check_updates(entries, catalog=None):
             result.append(Update(key, "not-in-catalog", None, None,
                                  "Katalog kaydı yok; kurulu modül korunuyor."))
             continue
+        if module.installer == "npm-tarball":
+            try:
+                managed_row = tomllib.loads((config_dir() / "modules.d" / (key + ".toml")).read_text(encoding="utf-8"))
+                installed = managed_row.get("sha256")
+                installed_source = managed_row.get("source")
+            except (OSError, ValueError, TypeError):
+                installed = installed_source = None
+            target = module.sha256
+            if not isinstance(installed, str) or not re.fullmatch(r"[0-9a-f]{64}", installed):
+                result.append(Update(key, "unknown", None, target,
+                                     "Kurulu paket checksum kaydı yok; sürüm tahmin edilmiyor."))
+            elif installed_source != module.source:
+                result.append(Update(key, "source-changed", installed, target,
+                                     "Kaynak adresi değişmiş; otomatik güncelleme engellendi."))
+            elif installed == target:
+                result.append(Update(key, "current", installed, target))
+            else:
+                result.append(Update(key, "available", installed, target))
+            continue
         source, target = _target(module)
         if target is None:
             result.append(Update(key, "unsupported", None, None,
@@ -149,6 +168,31 @@ def _install(python, wheel, runner):
 
 def update_one(key, entry, module, *, python, runner=subprocess.run):
     """Build, validate, and install one update; restore the old wheel on failure."""
+    if module.installer == "npm-tarball":
+        from .managed import prefixes, update as update_managed
+        old_row, new_row = update_managed(module, entry.argv[0], runner)
+        manifest = read_manifest()
+        previous_record = manifest["modules"].get(key, {})
+        previous_previous = previous_record.get("previous") if isinstance(previous_record, dict) else None
+        manifest["modules"][key] = {
+            "kind": "managed",
+            "current": {"revision": new_row["sha256"], "source": new_row["source"],
+                        "managed_row": new_row},
+            "previous": {"revision": old_row["sha256"], "source": old_row["source"],
+                         "managed_row": old_row},
+        }
+        try:
+            write_manifest(manifest)
+        except OSError:
+            from .managed import restore_record
+            restore_record(key, old_row)
+            shutil.rmtree(prefixes(key) / new_row["installation"], ignore_errors=True)
+            raise
+        if isinstance(previous_previous, dict):
+            old_row_data = previous_previous.get("managed_row")
+            if isinstance(old_row_data, dict) and isinstance(old_row_data.get("installation"), str):
+                shutil.rmtree(prefixes(key) / old_row_data["installation"], ignore_errors=True)
+        return new_row["sha256"]
     source, target = _target(module)
     if target is None:
         raise ValueError("Bu modül güvenli biçimde güncellenemiyor.")
@@ -221,6 +265,15 @@ def rollback_one(key, *, python, runner=subprocess.run):
     current, previous = record.get("current"), record.get("previous")
     if not isinstance(current, dict) or not isinstance(previous, dict):
         raise ValueError("Geri alınabilecek önceki sürüm yok.")
+    if record.get("kind") == "managed":
+        old_row, new_row = current.get("managed_row"), previous.get("managed_row")
+        if not isinstance(old_row, dict) or not isinstance(new_row, dict):
+            raise ValueError("Önceki komut modülü kaydı eksik.")
+        from .managed import restore_record
+        restore_record(key, new_row)
+        record["current"], record["previous"] = previous, current
+        write_manifest(manifest)
+        return previous.get("revision")
     current_path, previous_path = current.get("wheel"), previous.get("wheel")
     if not all(isinstance(p, str) and Path(p).is_file() for p in (current_path, previous_path)):
         raise ValueError("Saklanan wheel dosyası eksik; kurulum değiştirilmedi.")
