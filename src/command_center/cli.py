@@ -135,6 +135,8 @@ def main(argv=()) -> int:
     elif args.command in ("updates", "update", "rollback"):
         from . import updates
         from .installer import Environment
+        if args.command in ("updates", "update"):
+            catalog_store.refresh_result()
         selected_catalog = catalog_store.load_catalog()
         rows = updates.check_updates(entries, selected_catalog)
         if args.command == "updates":
