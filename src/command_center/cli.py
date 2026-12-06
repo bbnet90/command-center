@@ -91,9 +91,8 @@ def main(argv=()) -> int:
         elif name == "updates":
             pass
         elif name == "update":
-            group = sub.add_mutually_exclusive_group(required=True)
-            group.add_argument("id", nargs="?")
-            group.add_argument("--all", action="store_true")
+            sub.add_argument("id", nargs="?")
+            sub.add_argument("--all", action="store_true")
             sub.add_argument("--yes", action="store_true")
         elif name == "rollback":
             sub.add_argument("id")
@@ -102,6 +101,8 @@ def main(argv=()) -> int:
             sub.add_argument("id")
             sub.add_argument("--yes", action="store_true")
     args = parser.parse_args(argv)
+    if args.command == "update" and (args.all == (args.id is not None)):
+        parser.error("update için bir modül kimliği veya --all gerekli")
     if args.command is None and not args.plain and sys.stdin.isatty() and sys.stdout.isatty():
         from .shell import run_dashboard
         run_dashboard()
