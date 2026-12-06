@@ -1,21 +1,26 @@
-"""Compare installed module revisions with the currently loaded catalog.
+"""Safe, reversible updates for pinned Python panel distributions.
 
-The checker is deliberately read-only with respect to installed packages. It
-records only trustworthy installation metadata and never guesses a revision.
+Each retained revision is a locally built wheel. Updates are installed only
+after both wheels have been built and their runtime dependency declarations
+have been proven identical.
 """
 from dataclasses import dataclass
-import json
 from importlib import metadata
+import json
 from pathlib import Path
 import re
+import shutil
+import subprocess
+import tempfile
 import tomllib
+import zipfile
 
 from .catalog import Module
-from .distributions import distribution_name, normalized
-from .paths import config_dir, state_dir
+from .distributions import normalized
+from .paths import cache_dir, state_dir
+from .plugins import distribution_name
 from .storage import atomic_write
 
-MANIFEST = "installations.json"
 FORMAT = 1
 _SHA = re.compile(r"[0-9a-f]{40,64}", re.ASCII)
 
@@ -29,129 +34,179 @@ class Update:
     detail: str = ""
 
 
-def manifest_path() -> Path:
-    return state_dir() / MANIFEST
+def manifest_path():
+    return state_dir() / "installations.json"
 
 
-def read_manifest() -> dict:
+def wheel_dir(key):
+    return cache_dir() / "module-versions" / key
+
+
+def read_manifest():
     try:
-        data = json.loads(manifest_path().read_text(encoding="utf-8"))
-        if (not isinstance(data, dict) or data.get("format") != FORMAT
-                or not isinstance(data.get("modules"), dict)):
-            return {"format": FORMAT, "modules": {}}
-        return data
+        value = json.loads(manifest_path().read_text(encoding="utf-8"))
+        if (isinstance(value, dict) and value.get("format") == FORMAT
+                and isinstance(value.get("modules"), dict)):
+            return value
     except (OSError, ValueError, TypeError, RecursionError):
-        return {"format": FORMAT, "modules": {}}
+        pass
+    return {"format": FORMAT, "modules": {}}
 
 
-def write_manifest(data: dict) -> None:
-    payload = json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
-    atomic_write(manifest_path(), payload.encode("utf-8"))
+def write_manifest(value):
+    atomic_write(manifest_path(), (json.dumps(value, sort_keys=True, indent=2) + "\n").encode())
 
 
-def _python_revision(entry):
-    """Return (source URL, immutable VCS commit, distribution version)."""
+def _dist_info(entry):
     name = distribution_name(entry)
     if not name:
         return None, None, None
     try:
         dist = metadata.distribution(name)
-        version = dist.version
         raw = dist.read_text("direct_url.json")
         direct = json.loads(raw) if raw else {}
     except (metadata.PackageNotFoundError, OSError, ValueError, TypeError):
-        return None, None, None
-    source = direct.get("url") if isinstance(direct, dict) else None
+        return name, None, None
     vcs = direct.get("vcs_info", {}) if isinstance(direct, dict) else {}
     commit = vcs.get("commit_id") if isinstance(vcs, dict) else None
-    if isinstance(commit, str) and _SHA.fullmatch(commit):
-        return source, commit.lower(), version
-    return source if isinstance(source, str) else None, None, version
+    source = direct.get("url") if isinstance(direct, dict) else None
+    if not isinstance(commit, str) or not _SHA.fullmatch(commit):
+        commit = None
+    return name, source if isinstance(source, str) else None, commit.lower() if commit else None
 
 
-def _managed_revision(key):
-    """Read the version metadata written by managed command-module installs."""
-    path = config_dir() / "modules.d" / (key + ".toml")
-    try:
-        row = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError, TypeError):
-        return None, None, None
-    source, ref, digest = row.get("source"), row.get("ref"), row.get("sha256")
-    installed = digest if isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest) else None
-    if installed is None and isinstance(ref, str):
-        installed = ref
-    return source if isinstance(source, str) else None, installed, row.get("version")
+def _target(module):
+    if module.kind != "panel" or module.installer is not None:
+        return None, None
+    if not module.source.startswith("git+") or not module.ref:
+        return None, None
+    return module.source.removeprefix("git+"), module.ref.lower()
 
 
-def _installed_revision(key, entry):
-    if getattr(entry, "managed", False):
-        return _managed_revision(key)
-    return _python_revision(entry)
-
-
-def _target(module: Module):
-    if module.installer == "npm-tarball":
-        return module.sha256, module.source
-    if module.source.startswith("git+") and module.ref:
-        return module.ref.lower(), module.source.removeprefix("git+")
-    return module.ref, module.source
-
-
-def check_updates(entries, catalog=None) -> list[Update]:
-    """Compare every installed catalog module with its pinned catalog target."""
+def check_updates(entries, catalog=None):
     if catalog is None:
         from .catalog_store import load_catalog
         catalog = load_catalog()
-    manifest = read_manifest()
-    recorded = manifest["modules"]
-    results = []
+    saved = read_manifest()["modules"]
+    result = []
     for key, entry in sorted(entries.items()):
         module = catalog.modules.get(key)
         if module is None:
-            results.append(Update(key, "not-in-catalog", None, None,
-                                  "Catalog kaydı bulunamadı; kurulu modüle dokunulmadı."))
+            result.append(Update(key, "not-in-catalog", None, None,
+                                 "Katalog kaydı yok; kurulu modül korunuyor."))
             continue
-        source, installed, version = _installed_revision(key, entry)
-        target, target_source = _target(module)
-        saved = recorded.get(key, {})
-        if not installed and isinstance(saved, dict):
-            candidate = saved.get("current")
-            if isinstance(candidate, dict):
-                installed = candidate.get("revision")
-                source = candidate.get("source")
+        source, target = _target(module)
+        if target is None:
+            result.append(Update(key, "unsupported", None, None,
+                                 "Bu modül türü için güvenli güncelleme henüz desteklenmiyor."))
+            continue
+        name, installed_source, installed = _dist_info(entry)
+        record = saved.get(key, {})
+        current = record.get("current") if isinstance(record, dict) else None
+        if not installed and isinstance(current, dict):
+            installed = current.get("revision")
+            installed_source = current.get("source")
         if not installed:
-            results.append(Update(key, "unknown", None, target,
-                                  "Kurulu commit veya checksum güvenilir biçimde tespit edilemedi."))
-            continue
-        if source and target_source and source.rstrip("/") != target_source.rstrip("/"):
-            results.append(Update(key, "source-changed", installed, target,
-                                  "Kaynak adresi değişmiş; otomatik güncelleme engellendi."))
-        elif target and installed.casefold() == str(target).casefold():
-            results.append(Update(key, "current", installed, target))
-        elif target:
-            results.append(Update(key, "available", installed, target))
+            result.append(Update(key, "unknown", None, target,
+                                 "Kurulu commit güvenilir biçimde belirlenemedi."))
+        elif installed_source and installed_source.rstrip("/").removesuffix(".git") != source.rstrip("/").removesuffix(".git"):
+            result.append(Update(key, "source-changed", installed, target,
+                                 "Kaynak adresi değişmiş; otomatik güncelleme engellendi."))
+        elif installed == target:
+            result.append(Update(key, "current", installed, target))
         else:
-            results.append(Update(key, "unknown", installed, None,
-                                  "Catalog girdisinde karşılaştırılabilir sabit sürüm yok."))
-    return results
+            result.append(Update(key, "available", installed, target))
+    return result
 
 
-def remember_install(module: Module, *, revision: str | None = None) -> None:
-    """Persist a successful install only after its package has been verified."""
-    data = read_manifest()
-    modules = data["modules"]
-    previous = modules.get(module.id, {})
-    current_revision = revision
-    if current_revision is None:
-        current_revision, _ = _target(module)
-    modules[module.id] = {
-        "source": module.source,
-        "kind": module.kind,
-        "current": {
-            "revision": current_revision,
-            "source": module.source.removeprefix("git+"),
-            "version": module.ref,
-        },
-        "previous": previous.get("current") if isinstance(previous, dict) else None,
+def _wheel_metadata(path):
+    with zipfile.ZipFile(path) as archive:
+        names = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
+        if len(names) != 1:
+            raise ValueError("Wheel metadata is invalid")
+        from email.parser import Parser
+        metadata_text = archive.read(names[0]).decode("utf-8")
+    parsed = Parser().parsestr(metadata_text)
+    return parsed.get("Name"), parsed.get("Version"), tuple(sorted(parsed.get_all("Requires-Dist", [])))
+
+
+def _build_wheel(python, source, commit, destination, runner):
+    destination.mkdir(parents=True, exist_ok=True)
+    spec = f"git+{source}@{commit}"
+    runner([python, "-m", "pip", "wheel", "--no-deps", "--wheel-dir", str(destination), spec],
+           check=True, capture_output=True, text=True)
+    wheels = sorted(destination.glob("*.whl"), key=lambda p: p.stat().st_mtime, reverse=True)
+    if not wheels:
+        raise ValueError("Wheel build produced no artifact")
+    return wheels[0]
+
+
+def _install(python, wheel, runner):
+    runner([python, "-m", "pip", "install", "--no-deps", "--force-reinstall", "--no-index",
+            str(wheel)], check=True, capture_output=True, text=True)
+
+
+def update_one(key, entry, module, *, python, runner=subprocess.run):
+    """Build, validate, and install one update; restore the old wheel on failure."""
+    source, target = _target(module)
+    if target is None:
+        raise ValueError("Bu modül güvenli biçimde güncellenemiyor.")
+    name, installed_source, installed = _dist_info(entry)
+    if not name or not installed or not installed_source:
+        raise ValueError("Kurulu commit veya kaynak doğrulanamadı; güncelleme durduruldu.")
+    if installed_source.rstrip("/").removesuffix(".git") != source.rstrip("/").removesuffix(".git"):
+        raise ValueError("Kaynak adresi değişmiş; güncelleme engellendi.")
+    base = wheel_dir(key)
+    base.mkdir(parents=True, exist_ok=True)
+    manifest = read_manifest()
+    record = manifest["modules"].get(key, {})
+    with tempfile.TemporaryDirectory(prefix="cc-update-") as temporary:
+        temp = Path(temporary)
+        old_wheel = _build_wheel(python, installed_source, installed, temp / "old", runner)
+        new_wheel = _build_wheel(python, source, target, temp / "new", runner)
+        old_meta, new_meta = _wheel_metadata(old_wheel), _wheel_metadata(new_wheel)
+        if normalized(old_meta[0] or "") != normalized(name):
+            raise ValueError("Mevcut sürümün paket kimliği uyuşmuyor.")
+        if old_meta[2] != new_meta[2]:
+            raise ValueError("Bağımlılıklar değişmiş; güvenli geri alma garanti edilemiyor.")
+        current_path = base / f"{installed}.whl"
+        previous_path = base / f"{target}.whl"
+        shutil.copy2(old_wheel, current_path)
+        shutil.copy2(new_wheel, previous_path)
+        try:
+            _install(python, previous_path, runner)
+        except Exception:
+            try:
+                _install(python, current_path, runner)
+            finally:
+                previous_path.unlink(missing_ok=True)
+            raise
+    prior_previous = record.get("previous") if isinstance(record, dict) else None
+    if isinstance(prior_previous, dict):
+        old_path = prior_previous.get("wheel")
+        if isinstance(old_path, str):
+            Path(old_path).unlink(missing_ok=True)
+    manifest["modules"][key] = {
+        "source": source,
+        "current": {"revision": target, "source": source, "wheel": str(previous_path)},
+        "previous": {"revision": installed, "source": installed_source, "wheel": str(current_path)},
     }
-    write_manifest(data)
+    write_manifest(manifest)
+    return target
+
+
+def rollback_one(key, *, python, runner=subprocess.run):
+    manifest = read_manifest()
+    record = manifest["modules"].get(key)
+    if not isinstance(record, dict):
+        raise ValueError("Geri alınabilecek sürüm kaydı yok.")
+    current, previous = record.get("current"), record.get("previous")
+    if not isinstance(current, dict) or not isinstance(previous, dict):
+        raise ValueError("Geri alınabilecek önceki sürüm yok.")
+    current_path, previous_path = current.get("wheel"), previous.get("wheel")
+    if not all(isinstance(p, str) and Path(p).is_file() for p in (current_path, previous_path)):
+        raise ValueError("Saklanan wheel dosyası eksik; kurulum değiştirilmedi.")
+    _install(python, previous_path, runner)
+    record["current"], record["previous"] = previous, current
+    write_manifest(manifest)
+    return previous.get("revision")
