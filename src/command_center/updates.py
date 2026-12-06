@@ -266,7 +266,10 @@ def update_one(key, entry, module, *, python, runner=subprocess.run):
             try:
                 _install(python, current_path, runner)
             finally:
-                previous_path.unlink(missing_ok=True)
+                try:
+                    previous_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
             raise
     prior_previous = record.get("previous") if isinstance(record, dict) else None
     manifest["modules"][key] = {
@@ -280,12 +283,18 @@ def update_one(key, entry, module, *, python, runner=subprocess.run):
         try:
             _install(python, current_path, runner)
         finally:
-            previous_path.unlink(missing_ok=True)
+            try:
+                previous_path.unlink(missing_ok=True)
+            except OSError:
+                pass
         raise
     if isinstance(prior_previous, dict):
         old_path = _wheel_path(key, prior_previous.get("wheel"))
         if old_path is not None and old_path not in (current_path, previous_path):
-            old_path.unlink(missing_ok=True)
+            try:
+                old_path.unlink(missing_ok=True)
+            except OSError:
+                pass
     return target
 
 
