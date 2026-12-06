@@ -126,10 +126,10 @@ def check_updates(entries, catalog=None):
         if not installed and isinstance(current, dict):
             installed = current.get("revision")
             installed_source = current.get("source")
-        if not installed:
-            result.append(Update(key, "unknown", None, target,
-                                 "Kurulu commit güvenilir biçimde belirlenemedi."))
-        elif installed_source and installed_source.rstrip("/").removesuffix(".git") != source.rstrip("/").removesuffix(".git"):
+        if not installed or not installed_source:
+            result.append(Update(key, "unknown", installed, target,
+                                 "Kurulu commit veya kaynak güvenilir biçimde belirlenemedi."))
+        elif installed_source.rstrip("/").removesuffix(".git") != source.rstrip("/").removesuffix(".git"):
             result.append(Update(key, "source-changed", installed, target,
                                  "Kaynak adresi değişmiş; otomatik güncelleme engellendi."))
         elif installed == target:
@@ -272,12 +272,20 @@ def rollback_one(key, *, python, runner=subprocess.run):
         from .managed import restore_record
         restore_record(key, new_row)
         record["current"], record["previous"] = previous, current
-        write_manifest(manifest)
+        try:
+            write_manifest(manifest)
+        except OSError:
+            restore_record(key, old_row)
+            raise
         return previous.get("revision")
     current_path, previous_path = current.get("wheel"), previous.get("wheel")
     if not all(isinstance(p, str) and Path(p).is_file() for p in (current_path, previous_path)):
         raise ValueError("Saklanan wheel dosyası eksik; kurulum değiştirilmedi.")
     _install(python, previous_path, runner)
     record["current"], record["previous"] = previous, current
-    write_manifest(manifest)
+    try:
+        write_manifest(manifest)
+    except OSError:
+        _install(python, current_path, runner)
+        raise
     return previous.get("revision")
