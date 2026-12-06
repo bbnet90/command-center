@@ -12,8 +12,12 @@ from .rendering import line, render
 def show_catalog(entries, status=None, *, mark=False, http_code=None):
     catalog = catalog_store.load_catalog()
     seen = state.read_seen(catalog.modules)
+    from .updates import check_updates
+    update_status = {row.id: row.status for row in check_updates(entries, catalog)}
     for item in sorted(catalog.modules.values(), key=lambda m: (not m.featured, m.id)):
         label = "kurulu" if item.id in entries else "yeni" if item.id not in seen else ""
+        if update_status.get(item.id) == "available":
+            label += " · güncelleme var"
         star = "★ " if item.featured else ""
         line(f"{star}{item.id} · {item.title} · {item.kind} {label}".rstrip())
         line(f"  {item.description}")
