@@ -200,6 +200,14 @@ def update_one(key, entry, module, *, python, runner=subprocess.run):
     manifest = read_manifest()
     record = manifest["modules"].get(key, {})
     saved_current = record.get("current") if isinstance(record, dict) else None
+    if isinstance(saved_current, dict) and direct_revision:
+        if saved_current.get("revision") != direct_revision:
+            raise ValueError("Kurulu paket ile saklanan sürüm kaydı uyuşmuyor; güncelleme durduruldu.")
+        recorded_source = saved_current.get("source")
+        if (direct_source and isinstance(recorded_source, str)
+                and direct_source.rstrip("/").removesuffix(".git")
+                != recorded_source.rstrip("/").removesuffix(".git")):
+            raise ValueError("Kurulu paketin kaynak adresi değişmiş; güncelleme engellendi.")
     installed = (saved_current.get("revision") if isinstance(saved_current, dict)
                  else direct_revision)
     installed_source = (saved_current.get("source") if isinstance(saved_current, dict)
