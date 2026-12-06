@@ -93,7 +93,7 @@ def test_managed_update_status_uses_installed_checksum(tmp_path, monkeypatch):
     directory.mkdir()
     source = "https://github.com/example/todo/releases/download/v1/todo.tgz"
     (directory / "todo.toml").write_text(
-        'source = "' + source + '"\\nsha256 = "' + "b" * 64 + '"\\n', encoding="utf-8")
+        'source = "' + source + '"\nsha256 = "' + "b" * 64 + '"\n', encoding="utf-8")
     item = Module("todo", "Todo", "Tasks", "command", source, installer="npm-tarball",
                   sha256="a" * 64, executable="todo")
     rows = updates.check_updates({"todo": object()}, Catalog({"todo": item}, None))
