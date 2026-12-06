@@ -183,7 +183,7 @@ def update_one(key, entry, module, *, python, runner=subprocess.run):
         }
         try:
             write_manifest(manifest)
-        except OSError:
+        except BaseException:
             from .managed import restore_record
             restore_record(key, old_row)
             shutil.rmtree(prefixes(key) / new_row["installation"], ignore_errors=True)
@@ -230,7 +230,7 @@ def update_one(key, entry, module, *, python, runner=subprocess.run):
         shutil.copy2(new_wheel, previous_path)
         try:
             _install(python, previous_path, runner)
-        except Exception:
+        except BaseException:
             try:
                 _install(python, current_path, runner)
             finally:
@@ -244,7 +244,7 @@ def update_one(key, entry, module, *, python, runner=subprocess.run):
     }
     try:
         write_manifest(manifest)
-    except OSError:
+    except BaseException:
         try:
             _install(python, current_path, runner)
         finally:
@@ -274,7 +274,7 @@ def rollback_one(key, *, python, runner=subprocess.run):
         record["current"], record["previous"] = previous, current
         try:
             write_manifest(manifest)
-        except OSError:
+        except BaseException:
             restore_record(key, old_row)
             raise
         return previous.get("revision")
@@ -285,7 +285,7 @@ def rollback_one(key, *, python, runner=subprocess.run):
     record["current"], record["previous"] = previous, current
     try:
         write_manifest(manifest)
-    except OSError:
+    except BaseException:
         _install(python, current_path, runner)
         raise
     return previous.get("revision")
