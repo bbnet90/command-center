@@ -1,5 +1,6 @@
 import argparse
 import sys
+import subprocess
 
 from . import catalog_store, state
 from .config import read_order
@@ -27,6 +28,9 @@ COMMANDS = {
     "catalog": ("[--offline]", "Modül kataloğunu göster.", ("catalog", "catalog --offline")),
     "add": ("<id> [--yes]", "Bir modül kur.", ("add ornek", "add ornek --yes")),
     "remove": ("<id> [--yes]", "Bir modülü kaldır.", ("remove ornek", "remove ornek --yes")),
+    "updates": ("", "Kurulu modül güncellemelerini denetle.", ("updates",)),
+    "update": ("<id> | --all [--yes]", "Bir veya tüm modülleri güncelle.", ("update ornek", "update --all")),
+    "rollback": ("<id> [--yes]", "Bir modülü önceki sürüme döndür.", ("rollback ornek",)),
     "check": ("[id] [--isolated]", "Panel sözleşmesini denetle.", ("check", "check ornek --isolated")),
     "new": ("<id> [--dir YOL]", "Yeni bir modül projesi oluştur.", ("new ornek", "new ornek --dir ./panelim")),
     "llm": ("", "Model sağlayıcılarını ve seçimi göster.", ("llm", "llm > modeller.txt")),
@@ -80,6 +84,16 @@ def main(argv=()) -> int:
             sub.add_argument("--isolated", action="store_true")
         elif name == "catalog":
             sub.add_argument("--offline", action="store_true")
+        elif name == "updates":
+            pass
+        elif name == "update":
+            group = sub.add_mutually_exclusive_group(required=True)
+            group.add_argument("id", nargs="?")
+            group.add_argument("--all", action="store_true")
+            sub.add_argument("--yes", action="store_true")
+        elif name == "rollback":
+            sub.add_argument("id")
+            sub.add_argument("--yes", action="store_true")
         else:
             sub.add_argument("id")
             sub.add_argument("--yes", action="store_true")
