@@ -151,18 +151,27 @@ def update_one(key, entry, module, *, python, runner=subprocess.run):
     source, target = _target(module)
     if target is None:
         raise ValueError("Bu modül güvenli biçimde güncellenemiyor.")
-    name, installed_source, installed = _dist_info(entry)
+    name, direct_source, direct_revision = _dist_info(entry)
+    manifest = read_manifest()
+    record = manifest["modules"].get(key, {})
+    saved_current = record.get("current") if isinstance(record, dict) else None
+    installed = (saved_current.get("revision") if isinstance(saved_current, dict)
+                 else direct_revision)
+    installed_source = (saved_current.get("source") if isinstance(saved_current, dict)
+                        else direct_source)
     if not name or not installed or not installed_source:
         raise ValueError("Kurulu commit veya kaynak doğrulanamadı; güncelleme durduruldu.")
     if installed_source.rstrip("/").removesuffix(".git") != source.rstrip("/").removesuffix(".git"):
         raise ValueError("Kaynak adresi değişmiş; güncelleme engellendi.")
     base = wheel_dir(key)
     base.mkdir(parents=True, exist_ok=True)
-    manifest = read_manifest()
-    record = manifest["modules"].get(key, {})
     with tempfile.TemporaryDirectory(prefix="cc-update-") as temporary:
         temp = Path(temporary)
-        old_wheel = _build_wheel(python, installed_source, installed, temp / "old", runner)
+        saved_wheel = saved_current.get("wheel") if isinstance(saved_current, dict) else None
+        if isinstance(saved_wheel, str) and Path(saved_wheel).is_file():
+            old_wheel = Path(saved_wheel)
+        else:
+            old_wheel = _build_wheel(python, installed_source, installed, temp / "old", runner)
         new_wheel = _build_wheel(python, source, target, temp / "new", runner)
         old_meta, new_meta = _wheel_metadata(old_wheel), _wheel_metadata(new_wheel)
         if normalized(old_meta[0] or "") != normalized(name):
