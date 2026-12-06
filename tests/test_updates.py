@@ -51,8 +51,9 @@ def test_removed_catalog_entry_is_not_uninstalled(monkeypatch):
 
 
 def test_rollback_swaps_current_and_previous_wheels(tmp_path, monkeypatch):
-    current = tmp_path / "current.whl"
-    previous = tmp_path / "previous.whl"
+    current = tmp_path / (("a" * 40) + ".whl")
+    previous = tmp_path / (("b" * 40) + ".whl")
+    monkeypatch.setattr(updates, "wheel_dir", lambda key: tmp_path)
     current.write_bytes(b"current")
     previous.write_bytes(b"previous")
     manifest = {"format": 1, "modules": {"sample": {
@@ -71,9 +72,10 @@ def test_rollback_swaps_current_and_previous_wheels(tmp_path, monkeypatch):
 
 def test_rollback_refuses_missing_wheel(tmp_path, monkeypatch):
     manifest = {"format": 1, "modules": {"sample": {
-        "current": {"revision": "a" * 40, "wheel": str(tmp_path / "missing-a.whl")},
-        "previous": {"revision": "b" * 40, "wheel": str(tmp_path / "missing-b.whl")},
+        "current": {"revision": "a" * 40, "wheel": str(tmp_path / (("a" * 40) + ".whl"))},
+        "previous": {"revision": "b" * 40, "wheel": str(tmp_path / (("b" * 40) + ".whl"))},
     }}}
+    monkeypatch.setattr(updates, "wheel_dir", lambda key: tmp_path)
     monkeypatch.setattr(updates, "read_manifest", lambda: manifest)
     monkeypatch.setattr(updates, "_install", lambda *args: (_ for _ in ()).throw(AssertionError()))
     try:
