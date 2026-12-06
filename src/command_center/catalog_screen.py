@@ -127,6 +127,8 @@ class CatalogScreen(ModalScreen):
 
     def action_rollback(self):
         key = self.selection()
+        if key not in self.entries:
+            return
         record = updates.read_manifest()["modules"].get(key, {})
         if isinstance(record, dict) and isinstance(record.get("previous"), dict):
             self.start("rollback", key)
@@ -201,4 +203,5 @@ class CatalogScreen(ModalScreen):
     async def installed(self):
         await self.app.sync_sections()
         self.entries = self.app.entries
+        self.update_rows = {row.id: row for row in updates.check_updates(self.entries, self.catalog)}
         self.populate()
