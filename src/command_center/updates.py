@@ -78,7 +78,8 @@ def _dist_info(entry):
 def _target(module):
     if module.kind != "panel" or module.installer is not None:
         return None, None
-    if not module.source.startswith("git+") or not module.ref:
+    if (not module.source.startswith("git+") or not module.ref
+            or not _SHA.fullmatch(module.ref)):
         return None, None
     return module.source.removeprefix("git+"), module.ref.lower()
 
