@@ -22,7 +22,7 @@ Enter ile kaynağı ve komutu incele, y ile kurulumu onayla.
 | [ / ] | Panel sırasını değiştir |
 | Enter | Panelin programını aç veya soruyu gönder |
 | l / t | Yerleşimi veya temayı değiştir |
-| m | Kataloğu aç. Enter ile kurulum, x ile kaldırma planını gör |
+| m | Kataloğu aç. Enter kurulum, u güncelleme, b geri alma, x kaldırma |
 | y / Esc | İşlemi onayla / pencereyi kapat |
 | ? | Yardımı aç |
 | q / Ctrl+C | Çık |
@@ -37,13 +37,14 @@ yerleşim, tema), `~/.cache` (indirilen katalog) ve `~/.local/share` (özel mod�
 kurulumları). XDG değişkenleri bu varsayılanları değiştirir. Modül kendi
 verisini kendi seçtiği yerde tutar. Todo kullanıcı veri dizinini kullanır.
 
-Ağ isteği yalnızca katalog açıldığında veya modül kurulduğunda yapılır:
+Ağ isteği katalog açıldığında, modül kurulduğunda veya güncelleme hazırlanırken yapılır:
 
 - `command-center catalog` ve modül kataloğunu açmak (`m` ile ya da hiç modül
   kurulu değilse kendiliğinden), kataloğu raw.githubusercontent.com adresinden ister. GitHub, her indirmede olduğu gibi
   IP adresini görür. Kapatmak için `catalog --offline` kullan ya da
   `catalog_refresh = false` yaz.
-- `command-center add <id>` modülü indirir. Komut modülleri sabitlenmiş GitHub
+- `command-center add <id>` modülü indirir.
+- `command-center updates` sürümleri denetler. `command-center update <id>` tek modülü, `command-center update --all` uygun tüm modülleri günceller. Her işlem onay ister; `--yes` onayı atlar. `command-center rollback <id>` önceki sürüme döner. Python güncellemelerinde iki wheel saklanır; çalışma zamanı bağımlılıkları değişmişse güncelleme engellenir. Komut modüllerinde iki özel kurulum dizini tutulur. Modül verileri sürüm dizinlerinden ayrı olduğu için güncelleme ve geri alma sırasında korunur. Güvenilir commit/checksum kaydı olmayan sürümler tahmin edilmez. Komut modülleri sabitlenmiş GitHub
   sürüm paketlerinden gelir ve SHA-256 ile doğrulanır. Python modüllerini pip
   veya pipx katalogdaki kaynaktan getirir. Python paneli kurulumu başarısız
   olursa çıktı, ortama uygun komutu elle yeniden çalıştırmak için ayrıca gösterir.
