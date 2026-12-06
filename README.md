@@ -144,6 +144,33 @@ environment-appropriate command as a manual retry. Run it in a terminal, then
 restart the dashboard to discover the panel. Removal uninstalls the owning
 distribution and all of its panels.
 
+### Signed catalog
+
+A downloaded catalog is used only if `catalog.toml.sig` next to it carries a
+valid Ed25519 signature by one of the public keys compiled into the app
+(`TRUSTED_KEYS` in `signing.py`). Write access to the catalog repository alone is
+not enough to change what users can install: without the private key, which
+stays offline with the maintainer, the app rejects the download and keeps the
+last good list. Each signed catalog also carries a `sequence` number and an
+`expires` date. A download with a lower sequence than the cached or bundled list
+(a replay of an older signed catalog) or past its expiry date is rejected. The cached
+catalog is verified again each time it is loaded. The bundled snapshot ships
+inside the package and is not signed.
+
+Maintainer workflow, on your own computer (`tools/catalog_sign.py` is not part of the app):
+
+```
+python tools/catalog_sign.py keygen ~/catalog-signing.key   # once; run twice for a spare key
+# put the printed public keys into TRUSTED_KEYS in src/command_center/signing.py
+python tools/catalog_sign.py sign catalog.toml ~/catalog-signing.key --bundle src/command_center/data/catalog.toml
+python tools/catalog_sign.py verify catalog.toml
+```
+
+`sign` raises the sequence number, sets the expiry date (180 days by default),
+signs, and writes `catalog.toml.sig`. Commit `catalog.toml` and `catalog.toml.sig`
+together. Sign again before the expiry date: a catalog past its date is no longer
+accepted, so the app keeps using its cached or bundled list.
+
 ## Writing a module
 
 Run `command-center new example` to create a standalone package. Use
@@ -203,8 +230,8 @@ A module keeps its own data where it chooses; Todo uses your user data directory
 Network requests happen only when the catalog is opened or a module is installed:
 
 - `command-center catalog` and opening the module catalog (with `m`, or
-  automatically when no module is installed) request the catalog from
-  raw.githubusercontent.com. GitHub sees your IP address, as with
+  automatically when no module is installed) request the catalog and its
+  signature from raw.githubusercontent.com. GitHub sees your IP address, as with
   any download. Use `catalog --offline` or set `catalog_refresh = false` to stop this.
 - `command-center add <id>` downloads the module. Command modules come from
   pinned GitHub release tarballs and are checked against a SHA-256 digest.
@@ -219,7 +246,7 @@ characters). Review what you install.
 
 ## Trust and troubleshooting
 
-The catalog is the trust root for installation sources. Review the source,
+The catalog is the trust root for installation sources, and its signature is what protects it. Review the source,
 revision and exact package command before confirming an install. A missing
 revision allows upstream changes. Python panels execute in the dashboard
 process with your account permissions. Command panels run as your user too.
