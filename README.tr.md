@@ -40,8 +40,10 @@ verisini kendi seçtiği yerde tutar. Todo kullanıcı veri dizinini kullanır.
 Ağ isteği yalnızca katalog açıldığında veya modül kurulduğunda yapılır:
 
 - `command-center catalog` ve modül kataloğunu açmak (`m` ile ya da hiç modül
-  kurulu değilse kendiliğinden), kataloğu raw.githubusercontent.com adresinden ister. GitHub, her indirmede olduğu gibi
-  IP adresini görür. Kapatmak için `catalog --offline` kullan ya da
+  kurulu değilse kendiliğinden), kataloğu ve imzasını raw.githubusercontent.com adresinden ister. İndirilen katalog yalnızca
+  uygulamaya gömülü bir açık anahtarla atılmış geçerli imza taşıyorsa, sıra numarası
+  önceki listeden düşük değilse ve süresi dolmamışsa kullanılır; aksi halde son iyi liste kalır.
+  GitHub, her indirmede olduğu gibi IP adresini görür. Kapatmak için `catalog --offline` kullan ya da
   `catalog_refresh = false` yaz.
 - `command-center add <id>` modülü indirir. Komut modülleri sabitlenmiş GitHub
   sürüm paketlerinden gelir ve SHA-256 ile doğrulanır. Python modüllerini pip

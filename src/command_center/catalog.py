@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import date
 import re
 import tomllib
 from urllib.parse import unquote, urlsplit
@@ -110,3 +111,11 @@ def parse(data: bytes, origin: str = "local", *, invalid: dict[str, str] | None 
         for key in modules:
             invalid.pop(key, None)
     return modules, len(rows) - len(modules)
+
+
+def metadata(data: bytes) -> tuple[int | None, date | None]:
+    """Sequence number and expiry date a signed catalog carries; None when missing or malformed."""
+    document = tomllib.loads(data.decode("utf-8"))
+    sequence, expires = document.get("sequence"), document.get("expires")
+    return (sequence if type(sequence) is int and sequence >= 1 else None,
+            expires if type(expires) is date else None)
