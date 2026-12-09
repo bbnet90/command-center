@@ -231,9 +231,12 @@ Network requests happen when the catalog is opened, a module is installed, or an
   automatically when no module is installed) request the catalog from
   raw.githubusercontent.com. GitHub sees your IP address, as with
   any download. Use `catalog --offline` or set `catalog_refresh = false` to stop this.
-- `command-center add <id>` downloads the module.\n- `command-center update` builds or downloads the pinned revision after confirmation. Python wheel builds may fetch build-system requirements; command-module updates download a verified release archive.\n  Command modules come from
+- `command-center add <id>` downloads the module. Command modules come from
   pinned GitHub release tarballs and are checked against a SHA-256 digest.
   Python modules are fetched by pip or pipx from the catalog source.
+- `command-center update` builds or downloads the pinned revision after
+  confirmation. Python wheel builds may fetch build-system requirements;
+  command-module updates download a verified release archive.
 - Starting the dashboard with at least one module installed, `list`, `remove`
   and `doctor` make no catalog requests.
 
