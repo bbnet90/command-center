@@ -109,7 +109,7 @@ def test_theme_config_and_state_precedence(monkeypatch):
     from command_center.themes import DEFAULT_THEME
 
     setup(monkeypatch, [panel("a")])
-    (config_dir() / "config.toml").write_text('theme = "mavi"\\ncatalog_refresh = false')
+    (config_dir() / "config.toml").write_text('theme = "mavi"\ncatalog_refresh = false')
 
     assert Dashboard().theme == "mavi"
     state.save(theme="mor")
