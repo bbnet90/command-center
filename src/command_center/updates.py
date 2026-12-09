@@ -25,7 +25,7 @@ FORMAT = 1
 _SHA = re.compile(r"[0-9a-f]{40,64}", re.ASCII)
 _WHEEL_FILENAME = re.compile(
     r"[A-Za-z0-9_.]+-[A-Za-z0-9_.+!]+-(?:[0-9][A-Za-z0-9_]*)?-"
-    r"[A-Za-z0-9_.]+-[A-Za-z0-9_.]+-[A-Za-z0-9_.]+\\.whl", re.ASCII
+    r"[A-Za-z0-9_.]+-[A-Za-z0-9_.]+-[A-Za-z0-9_.]+\.whl", re.ASCII
 )
 
 
