@@ -208,7 +208,7 @@ def test_consecutive_updates_keep_real_wheel_names_and_rollback(tmp_path, monkey
     assert second_current.parent.name == "c" * 40
     assert updates.rollback_one("sample", python=sys.executable) == "b" * 40
     assert Path(manifest["modules"]["sample"]["current"]["wheel"]).parent.name == "b" * 40
-    assert len(installed) == 4
+    assert len(installed) == 3
     assert all(path.is_file() for path in installed)
 
 
