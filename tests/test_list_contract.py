@@ -141,7 +141,7 @@ def test_managed_entry_list_and_legacy_record(monkeypatch, tmp_path):
     old = entry_from(base, "sample", Processes())
     assert old.list_argv is None
     current = entry_from({**base, "list": ["probe", "list"]}, "sample", Processes())
-    assert current.list_argv[-2:] == ["list"][-1:] if False else current.list_argv[-1:] == ["list"]
+    assert current.list_argv[-1:] == ["list"]
 
 
 def test_list_read_does_not_create_core_data_or_config(monkeypatch, tmp_path):
