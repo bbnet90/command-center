@@ -12,7 +12,7 @@ from threading import Lock, Thread, Timer
 
 from .catalog import ID
 from .config import settings
-from .contract import valid_argv, validate_list
+from .contract import refresh_interval, valid_argv, validate_list
 
 MAX_OUTPUT = 65536
 
@@ -122,6 +122,10 @@ class CommandPanel:
                 # Keep the public panel contract independent of the prefix length.
                 result["open"] = ([Path(self.opening[0]).stem, *self.opening[1:]]
                                   if self.managed else self.opening)
+            refresh = refresh_interval(result.get("refresh_seconds"))
+            result.pop("refresh_seconds", None)
+            if refresh is not None:
+                result["refresh_seconds"] = refresh
         return result
 
     def read_list(self):
@@ -187,7 +191,7 @@ def configured(processes=None):
                     and isinstance(title, str) and title.strip()
                     and valid_argv(row.get("panel"))
                     and ("open" not in row or valid_argv(row["open"]))
-                    and ("list" not in row or valid_argv(row["list"]))
+                    and ("list" not in row or (valid_argv(row["list"])\n                                               and row["list"][0] == row["panel"][0]))
                     and type(seconds) is int and 1 <= seconds <= 30):
                 entries[key] = CommandPanel(key, row["panel"], title, row.get("open"), seconds, processes,
                                             list_argv=row.get("list"))
