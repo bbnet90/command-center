@@ -9,7 +9,7 @@ import pytest
 from command_center.command_panels import CommandPanel, Processes, configured
 from command_center.contract import refresh_interval, validate, validate_list
 from command_center.managed import entry_from
-from command_center.paths import config_dir, data_dir
+from command_center.paths import config_dir
 from command_center import plugins
 
 
