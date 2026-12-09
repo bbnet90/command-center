@@ -69,7 +69,7 @@ def test_python_list_entry_point_discovery(monkeypatch):
                              load=lambda: lambda: {"rows": [{"text": "ok"}]})
     monkeypatch.setattr(plugins, "configured", lambda processes=None: ({}, []))
     monkeypatch.setattr("importlib.metadata.entry_points",
-                        lambda *, group: [entry] if group == "command_center.lists" else [])
+                        lambda *, group: [entry] if group in ("command_center.panels", "command_center.lists") else [])
     assert plugins.list_providers() == ["sample"]
     result = plugins.inspect_list(entry)
     assert result.data == {"rows": [{"text": "ok"}]}
