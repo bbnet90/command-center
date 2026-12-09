@@ -5,12 +5,29 @@ from .text import clean
 
 MAX_LINES = 100
 MAX_CHARS = 300
+MAX_ROWS = 500
+MAX_ROW_TEXT = 300
+MAX_ROW_VALUE = 40
+MIN_REFRESH_SECONDS = 5
+MAX_REFRESH_SECONDS = 3600
 
 
 class PanelData(TypedDict):
     title: str
     lines: list[str]
     open: NotRequired[list[str]]
+    refresh_seconds: NotRequired[int]
+
+
+class ListRow(TypedDict):
+    text: str
+    value: NotRequired[str]
+    done: NotRequired[bool]
+
+
+class ListData(TypedDict):
+    rows: list[ListRow]
+    refresh_seconds: NotRequired[int]
 
 
 def valid_argv(value):
@@ -39,4 +56,52 @@ def validate(value: object) -> PanelData:
     panel: PanelData = {"title": clean(title), "lines": output}
     if valid_argv(value.get("open")):
         panel["open"] = value["open"]
+    refresh = refresh_interval(value.get("refresh_seconds"))
+    if refresh is not None:
+        panel["refresh_seconds"] = refresh
     return panel
+
+
+def refresh_interval(value):
+    """Return a clamped module refresh hint, or None when it is invalid/absent."""
+    if type(value) is not int:
+        return None
+    return max(MIN_REFRESH_SECONDS, min(MAX_REFRESH_SECONDS, value))
+
+
+def validate_list(value: object) -> ListData:
+    if not isinstance(value, dict):
+        raise ValueError("Liste bir sözlük olmalı.")
+    rows = value.get("rows")
+    if not isinstance(rows, list):
+        raise ValueError("rows bir liste olmalı.")
+    output: list[ListRow] = []
+    truncated = len(rows) > MAX_ROWS
+    for row in rows[:MAX_ROWS]:
+        if not isinstance(row, dict):
+            raise ValueError("Liste satırı bir sözlük olmalı.")
+        raw_text = row.get("text")
+        if not isinstance(raw_text, str) or not clean(raw_text).strip():
+            raise ValueError("Satır text alanı boş olmayan bir metin olmalı.")
+        item: ListRow = {"text": clean(raw_text)}
+        if len(item["text"]) > MAX_ROW_TEXT:
+            item["text"] = item["text"][:MAX_ROW_TEXT]
+            truncated = True
+        if "value" in row:
+            if not isinstance(row["value"], str):
+                raise ValueError("Satır value alanı metin olmalı.")
+            raw_value = clean(row["value"])
+            item["value"] = raw_value[:MAX_ROW_VALUE]
+            truncated |= len(raw_value) > MAX_ROW_VALUE
+        if "done" in row:
+            if type(row["done"]) is not bool:
+                raise ValueError("Satır done alanı boolean olmalı.")
+            item["done"] = row["done"]
+        output.append(item)
+    if truncated and output:
+        output[-1:] = [{"text": "… (kısaltıldı)"}]
+    result: ListData = {"rows": output}
+    refresh = refresh_interval(value.get("refresh_seconds"))
+    if refresh is not None:
+        result["refresh_seconds"] = refresh
+    return result
