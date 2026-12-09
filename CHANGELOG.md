@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add six fixed dashboard color themes with WCAG-checked truecolor and xterm-256 palettes.
+
 - Add an optional read-only list output contract for Python and command modules, plus non-binding refresh hints.
 
 - Update the bundled Todo panel to v1.1.0 and share its task list with standalone Todo.

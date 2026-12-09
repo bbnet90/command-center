@@ -30,12 +30,37 @@ input or output and `command-center --plain` select the static snapshot.
 | r / R | Refresh the focused panel / all panels |
 | [ / ] | Move the focused panel earlier / later |
 | Enter | Open the focused panel's optional program, or submit a question in the input |
-| l / t | Cycle the layout / built-in theme |
+| l / t | Cycle the layout / six fixed color themes |
 | m | Open the module catalog; Enter previews installation, x previews removal |
 | y | Confirm the displayed package operation |
 | Esc | Dismiss the modal or discard a pending model answer |
 | ? | Show keyboard help |
 | q / Ctrl+C | Quit (q outside text input); confirm if a package process is active |
+
+## Themes
+
+The dashboard has six fixed, single-hue palettes. Modules do not choose colors;
+the active dashboard theme supplies every module panel's foreground and borders.
+
+| Label | ID |
+| --- | --- |
+| Sarı | `sari` |
+| Mavi | `mavi` |
+| Kırmızı | `kirmizi` |
+| Yeşil | `yesil` |
+| Mor | `mor` |
+| Gri | `gri` |
+
+Set `theme = "sari"` (or another ID from the table) in
+`~/.config/command-center/config.toml`. The default is `sari`. A valid
+`state.json` theme selection takes precedence over the config value; unknown
+IDs, including former Textual built-in names, silently fall back to `sari`.
+Press `t` to cycle through the six presets.
+
+Truecolor terminals use the palette's exact hex colors. Other color modes use
+the supplied xterm-256 fallback indices (all in the 16–255 range). Those
+fallback backgrounds use neutral near-black grays from the xterm grayscale
+ramp; the truecolor backgrounds are similarly very dark and restrained.
 
 Two-column layout activates at 100 terminal columns. Narrower terminals keep
 the saved preference and display one column. Panel borders show the last
@@ -112,7 +137,7 @@ panels = ["example", "another"]
 | catalog_refresh | Boolean, defaults to true; false disables catalog requests |
 | refresh_seconds | Automatic panel refresh interval. Missing or zero disables it; other integers clamp to 30–3600 seconds. Modals pause refreshes and active loads are skipped. |
 | layout | single (default) or two-column |
-| theme | Built-in Textual theme name; unknown names fall back to the built-in default |
+| theme | One of `sari`, `mavi`, `kirmizi`, `yesil`, `mor`, or `gri`; defaults to `sari` |
 | llm | Preferred installed provider ID |
 | command_panel | Array of local command definitions (see below) |
 
