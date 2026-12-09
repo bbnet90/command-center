@@ -132,13 +132,13 @@ def _write_wheel(path, version="1.0"):
     """Create a minimal PEP 427 wheel for the real-pip smoke test."""
     dist_info = f"tiny_pkg-{version}.dist-info"
     files = {
-        "tiny_pkg/__init__.py": b"VALUE = 'installed from wheel'\\n",
+        "tiny_pkg/__init__.py": b"VALUE = 'installed from wheel'\n",
         f"{dist_info}/METADATA": (
-            f"Metadata-Version: 2.1\\nName: tiny-pkg\\nVersion: {version}\\n\\n"
+            f"Metadata-Version: 2.1\nName: tiny-pkg\nVersion: {version}\n\n"
         ).encode(),
         f"{dist_info}/WHEEL": (
-            "Wheel-Version: 1.0\\nGenerator: command-center-tests\\n"
-            "Root-Is-Purelib: true\\nTag: py3-none-any\\n"
+            "Wheel-Version: 1.0\nGenerator: command-center-tests\n"
+            "Root-Is-Purelib: true\nTag: py3-none-any\n"
         ).encode(),
     }
     rows = []
@@ -147,7 +147,7 @@ def _write_wheel(path, version="1.0"):
         rows.append((name, f"sha256={digest}", str(len(data))))
     rows.append((f"{dist_info}/RECORD", "", ""))
     record = io.StringIO()
-    csv.writer(record, lineterminator="\\n").writerows(rows)
+    csv.writer(record, lineterminator="\n").writerows(rows)
     files[f"{dist_info}/RECORD"] = record.getvalue().encode()
     path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(path, "w") as archive:
