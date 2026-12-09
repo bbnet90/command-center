@@ -95,7 +95,9 @@ def list_providers(processes=None) -> list[str]:
     """Return module IDs with a declared list provider; do not execute providers."""
     commands, _ = configured(processes)
     names = {name for name, entry in commands.items() if entry.list_argv}
-    names.update(_groups("command_center.lists"))
+    panel_names = set(_groups("command_center.panels"))
+    list_names = set(_groups("command_center.lists"))
+    names.update(panel_names & list_names)
     return sorted(names)
 
 
