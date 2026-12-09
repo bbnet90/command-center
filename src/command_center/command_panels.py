@@ -12,7 +12,7 @@ from threading import Lock, Thread, Timer
 
 from .catalog import ID
 from .config import settings
-from .contract import valid_argv
+from .contract import valid_argv, validate_list
 
 MAX_OUTPUT = 65536
 
@@ -101,9 +101,10 @@ class CommandPanel:
     env: dict | None = None
     managed: bool = False
     data_file_env: str | None = None
+    list_argv: list[str] | None = None
 
     def command_paths(self):
-        for label, argv in (("panel", self.argv), ("open", self.opening)):
+        for label, argv in (("panel", self.argv), ("open", self.opening), ("list", self.list_argv)):
             if argv:
                 try:
                     yield label, resolve_command(argv, self.env)[0]
@@ -123,9 +124,15 @@ class CommandPanel:
                                   if self.managed else self.opening)
         return result
 
-    def read_json(self):
+    def read_list(self):
+        if not self.list_argv:
+            raise ValueError("Bu modül liste sağlamıyor.")
+        return validate_list(self.read_json(self.list_argv))
+
+    def read_json(self, argv=None):
+        argv = self.argv if argv is None else argv
         home = (self.env or {}).get("HOME") or Path.home()
-        proc = self.processes.start(self.argv, cwd=home, env=self.env, stdin=subprocess.DEVNULL,
+        proc = self.processes.start(argv, cwd=home, env=self.env, stdin=subprocess.DEVNULL,
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         diagnostics = bytearray()
 
@@ -180,8 +187,10 @@ def configured(processes=None):
                     and isinstance(title, str) and title.strip()
                     and valid_argv(row.get("panel"))
                     and ("open" not in row or valid_argv(row["open"]))
+                    and ("list" not in row or valid_argv(row["list"]))
                     and type(seconds) is int and 1 <= seconds <= 30):
-                entries[key] = CommandPanel(key, row["panel"], title, row.get("open"), seconds, processes)
+                entries[key] = CommandPanel(key, row["panel"], title, row.get("open"), seconds, processes,
+                                            list_argv=row.get("list"))
                 continue
         errors.append(f"command_panel[{index}] geçersiz veya yinelenmiş.")
     from .managed import load_entries
