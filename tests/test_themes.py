@@ -71,14 +71,14 @@ def test_textual_theme_uses_truecolor_or_256_palette():
     fallback = to_textual_theme(preset, "256")
 
     assert truecolor.name == fallback.name == "sari"
-    assert truecolor.primary.hex == preset.fg
-    assert truecolor.background.hex == preset.bg
-    assert truecolor.secondary.hex == preset.dim
-    assert fallback.primary.hex == xterm_256_hex(preset.fg256)
-    assert fallback.background.hex == xterm_256_hex(preset.bg256)
-    assert fallback.secondary.hex == xterm_256_hex(preset.dim256)
-    assert truecolor.success.hex == truecolor.warning.hex == truecolor.error.hex
-    assert truecolor.success.hex == truecolor.primary.hex
-    assert truecolor.surface.hex == truecolor.panel.hex == truecolor.boost.hex
-    assert truecolor.surface.hex == truecolor.background.hex
+    assert truecolor.primary == preset.fg
+    assert truecolor.background == preset.bg
+    assert truecolor.secondary == preset.dim
+    assert fallback.primary == xterm_256_hex(preset.fg256)
+    assert fallback.background == xterm_256_hex(preset.bg256)
+    assert fallback.secondary == xterm_256_hex(preset.dim256)
+    assert truecolor.success == truecolor.warning == truecolor.error
+    assert truecolor.success == truecolor.primary
+    assert truecolor.surface == truecolor.panel == truecolor.boost
+    assert truecolor.surface == truecolor.background
     assert truecolor.variables["text-muted"] == preset.dim

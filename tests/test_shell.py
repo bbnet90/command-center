@@ -146,9 +146,9 @@ def test_dashboard_uses_xterm_fallback_when_console_is_256_color(monkeypatch):
 
     assert app.console.color_system == "256"
     assert app.theme == "sari"
-    assert app.get_theme("sari").primary.hex == xterm_256_hex(preset.fg256)
-    assert app.get_theme("sari").background.hex == xterm_256_hex(preset.bg256)
-    assert app.get_theme("sari").secondary.hex == xterm_256_hex(preset.dim256)
+    assert app.get_theme("sari").primary == xterm_256_hex(preset.fg256)
+    assert app.get_theme("sari").background == xterm_256_hex(preset.bg256)
+    assert app.get_theme("sari").secondary == xterm_256_hex(preset.dim256)
     assert set(app.available_themes) == set(("sari", "mavi", "kirmizi", "yesil", "mor", "gri"))
 
 def test_llm(monkeypatch, capsys):
