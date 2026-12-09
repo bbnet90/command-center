@@ -102,7 +102,10 @@ def validate_list(value: object) -> ListData:
         else:
             truncated = True
     if truncated and output:
-        output[-1:] = [{"text": "… (kısaltıldı)"}]
+        if len(output) == MAX_ROWS:
+            output[-1:] = [{"text": "… (kısaltıldı)"}]
+        else:
+            output.append({"text": "… (kısaltıldı)"})
     result: ListData = {"rows": output}
     refresh = refresh_interval(value.get("refresh_seconds"))
     if refresh is not None:
