@@ -48,7 +48,8 @@ def resolve_command(argv, env=None):
         if any(char in program for char in '"%\r
 '):
             raise CommandLookupError("Windows toplu iş dosyasının yolunda güvenli olmayan karakter.")
-        if any(char in arg for arg in resolved[1:] for char in '&|<>^%"!()\r\n'):
+        if any(char in arg for arg in resolved[1:] for char in '&|<>^%"!()\r
+'):
             raise CommandLookupError("Windows toplu iş komutunda güvenli olmayan karakter.")
     return resolved
 
@@ -192,7 +193,8 @@ def configured(processes=None):
                     and isinstance(title, str) and title.strip()
                     and valid_argv(row.get("panel"))
                     and ("open" not in row or valid_argv(row["open"]))
-                    and ("list" not in row or (valid_argv(row["list"])\n                                               and row["list"][0] == row["panel"][0]))
+                    and ("list" not in row or (valid_argv(row["list"])
+                                               and row["list"][0] == row["panel"][0]))
                     and type(seconds) is int and 1 <= seconds <= 30):
                 entries[key] = CommandPanel(key, row["panel"], title, row.get("open"), seconds, processes,
                                             list_argv=row.get("list"))
