@@ -153,3 +153,17 @@ def test_list_read_does_not_create_core_data_or_config(monkeypatch, tmp_path):
     assert entry.read_list() == {"rows": []}
     assert not config.exists()
     assert not data.exists()
+
+
+def test_modules_d_list_and_legacy_records_load(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    records = config_dir() / "modules.d"
+    records.mkdir(parents=True)
+    common = 'installation = "' + "a" * 32 + '"\ntitle = "Probe"\npanel = ["probe", "panel"]\nopen = ["probe"]\n'
+    (records / "listed.toml").write_text(common + 'list = ["probe", "list"]\n')
+    (records / "legacy.toml").write_text(common)
+    entries, errors = configured()
+    assert not errors
+    assert entries["listed"].list_argv[-1:] == ["list"]
+    assert entries["legacy"].list_argv is None
