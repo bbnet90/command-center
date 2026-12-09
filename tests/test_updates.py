@@ -13,6 +13,8 @@ import sys
 import zipfile
 from types import SimpleNamespace
 
+import pytest
+
 
 def module(ref="a" * 40, source="git+https://github.com/example/project"):
     return Module("sample", "Sample", "Test module", "panel", source, ref)
