@@ -35,7 +35,8 @@ def test_list_value_and_row_limits():
     assert len(data["rows"][0]["value"]) == 40
     assert data["rows"][-1] == {"text": "… (kısaltıldı)"}
     data = validate_list({"rows": [{"text": "x" * 301}]})
-    assert data["rows"] == [{"text": "… (kısaltıldı)"}]
+    assert len(data["rows"][0]["text"]) == 300
+    assert data["rows"][-1] == {"text": "… (kısaltıldı)"}
     data = validate_list({"rows": [{"text": str(i)} for i in range(501)]})
     assert len(data["rows"]) == 500
     assert data["rows"][-1] == {"text": "… (kısaltıldı)"}
