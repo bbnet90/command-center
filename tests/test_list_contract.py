@@ -117,6 +117,8 @@ def test_manual_command_list_config_and_legacy_config(monkeypatch, tmp_path):
     assert not errors
     assert entries["with-list"].list_argv == ["echo", "list"]
     assert entries["legacy"].list_argv is None
+    monkeypatch.setattr("importlib.metadata.entry_points", lambda *, group: [])
+    assert plugins.list_providers() == ["with-list"]
 
 
 def test_invalid_manual_list_argv_is_rejected(monkeypatch, tmp_path):
