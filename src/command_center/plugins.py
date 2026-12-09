@@ -4,7 +4,7 @@ from importlib import metadata
 from time import perf_counter
 
 from .command_panels import CommandPanel, configured
-from .contract import PanelData, validate
+from .contract import ListData, PanelData, validate, validate_list
 from .distributions import normalized
 
 
@@ -18,9 +18,9 @@ def _sort_key(entry):
     return (not name, normalized(name), name, getattr(entry, "value", ""))
 
 
-def _groups():
+def _groups(group="command_center.panels"):
     groups = {}
-    for entry in sorted(metadata.entry_points(group="command_center.panels"), key=_sort_key):
+    for entry in sorted(metadata.entry_points(group=group), key=_sort_key):
         groups.setdefault(entry.name, []).append(entry)
     return groups
 
@@ -80,3 +80,40 @@ def load_panel(entry: metadata.EntryPoint) -> PanelData:
     if result.panel is None:
         return {"title": entry.name, "lines": ["Bu modüle ulaşılamadı"]}
     return result.panel
+
+
+@dataclass
+class ListResult:
+    data: ListData | None
+    error: str | None
+    stdout: str
+    stderr: str
+    elapsed_ms: float
+
+
+def list_providers(processes=None) -> list[str]:
+    """Return module IDs with a declared list provider; do not execute providers."""
+    commands, _ = configured(processes)
+    names = {name for name, entry in commands.items() if entry.list_argv}
+    names.update(_groups("command_center.lists"))
+    return sorted(names)
+
+
+def inspect_list(entry) -> ListResult:
+    data = error = None
+    start = perf_counter()
+    with capture("stdout") as stdout, capture("stderr") as stderr:
+        try:
+            if isinstance(entry, CommandPanel):
+                value = entry.read_list()
+            else:
+                provider = entry.load()
+                value = provider()
+            data = validate_list(value)
+        except (Exception, SystemExit) as exc:
+            try:
+                error = f"{type(exc).__name__}: {exc}"
+            except Exception:
+                error = type(exc).__name__
+    return ListResult(data, error, stdout.getvalue(), stderr.getvalue(),
+                      (perf_counter() - start) * 1000)
