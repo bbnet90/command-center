@@ -106,7 +106,10 @@ def entry_from(row, key, processes):
         raise ValueError("Geçersiz kurulum kimliği.")
     prefix = prefixes(key) / token
     panel, opening = row["panel"], row["open"]
-    if not valid_argv(panel) or not valid_argv(opening) or panel[0] != opening[0] or not ID.fullmatch(panel[0]):
+    listing = row.get("list")
+    if (not valid_argv(panel) or not valid_argv(opening) or panel[0] != opening[0]
+            or not ID.fullmatch(panel[0]) or ("list" in row and
+            (not valid_argv(listing) or listing[0] != panel[0]))):
         raise ValueError("Geçersiz komut.")
     exe = prefix / (panel[0] + ".cmd") if os.name == "nt" else prefix / "bin" / panel[0]
     env = os.environ.copy()
@@ -117,8 +120,9 @@ def entry_from(row, key, processes):
         env[variable] = str(data_dir() / "module-data" / key / "tasks.json")
     if not isinstance(row["title"], str) or not clean(row["title"]).strip():
         raise ValueError("Geçersiz başlık.")
+    list_argv = [str(exe), *listing[1:]] if listing else None
     return CommandPanel(key, [str(exe), *panel[1:]], row["title"], [str(exe), *opening[1:]],
-                        10, processes, env, True, variable)
+                        10, processes, env, True, variable, list_argv)
 
 
 def load_entries(entries, errors, processes):
@@ -192,7 +196,13 @@ def install(item, runner):
                     args = descriptor.get(field)
                     if not valid_argv(args) or args[0] != item.executable:
                         raise ValueError("Modül komutu katalogla uyuşmuyor.")
+                if "list" in descriptor:
+                    args = descriptor["list"]
+                    if not valid_argv(args) or args[0] != item.executable:
+                        raise ValueError("Modül liste komutu geçersiz.")
                 row.update({k: descriptor.get(k) for k in ("title", "panel", "open")})
+                if "list" in descriptor:
+                    row["list"] = descriptor["list"]
                 entry_from(row, item.id, entry.processes)
                 content = "".join(f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in row.items())
                 atomic_write(path, content.encode())
@@ -218,7 +228,6 @@ def remove(key, expected_program):
             path.with_suffix(".lock").unlink(missing_ok=True)
         except OSError:
             pass
-
 
 def update(item, expected_program, runner):
     """Install a verified new token and atomically switch the module record."""
@@ -276,7 +285,13 @@ def update(item, expected_program, runner):
                     args = descriptor.get(field)
                     if not valid_argv(args) or args[0] != item.executable:
                         raise ValueError("Modül komutu katalogla uyuşmuyor.")
+                if "list" in descriptor:
+                    args = descriptor["list"]
+                    if not valid_argv(args) or args[0] != item.executable:
+                        raise ValueError("Modül liste komutu geçersiz.")
                 row.update({k: descriptor.get(k) for k in ("title", "panel", "open")})
+                if "list" in descriptor:
+                    row["list"] = descriptor["list"]
                 entry_from(row, item.id, entry.processes)
                 content = "".join(f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in row.items())
                 atomic_write(path, content.encode())
