@@ -23,6 +23,10 @@ from .storage import atomic_write
 
 FORMAT = 1
 _SHA = re.compile(r"[0-9a-f]{40,64}", re.ASCII)
+_WHEEL_FILENAME = re.compile(
+    r"[A-Za-z0-9_.]+-[A-Za-z0-9_.+!]+-(?:[0-9][A-Za-z0-9_]*)?-"
+    r"[A-Za-z0-9_.]+-[A-Za-z0-9_.]+-[A-Za-z0-9_.]+\\.whl", re.ASCII
+)
 
 
 @dataclass(frozen=True)
@@ -43,16 +47,29 @@ def wheel_dir(key):
 
 
 def _wheel_path(key, value):
+    """Accept only a PEP 427 wheel directly inside its revision directory."""
     if not isinstance(value, str):
         return None
     try:
         path = Path(value).resolve()
-        parent = wheel_dir(key).resolve()
+        root = wheel_dir(key).resolve()
     except (OSError, RuntimeError):
         return None
-    if path.parent != parent or not re.fullmatch(r"[0-9a-f]{40,64}\.whl", path.name):
+    if (path.parent.parent != root
+            or not _SHA.fullmatch(path.parent.name)
+            or not _WHEEL_FILENAME.fullmatch(path.name)):
         return None
     return path
+
+
+def _retain_wheel(key, revision, source):
+    """Keep the original wheel filename in a revision-specific directory."""
+    destination_dir = wheel_dir(key) / revision
+    destination_dir.mkdir(parents=True, exist_ok=True)
+    destination = destination_dir / source.name
+    if source.resolve() != destination.resolve():
+        shutil.copy2(source, destination)
+    return destination
 
 
 def read_manifest():
@@ -261,10 +278,8 @@ def update_one(key, entry, module, *, python, runner=subprocess.run):
             raise ValueError("Paket kimliği değişmiş; güncelleme engellendi.")
         if old_meta[2] != new_meta[2]:
             raise ValueError("Bağımlılıklar değişmiş; güvenli geri alma garanti edilemiyor.")
-        current_path = base / f"{installed}.whl"
-        previous_path = base / f"{target}.whl"
-        shutil.copy2(old_wheel, current_path)
-        shutil.copy2(new_wheel, previous_path)
+        current_path = _retain_wheel(key, installed, old_wheel)
+        previous_path = _retain_wheel(key, target, new_wheel)
         try:
             _install(python, previous_path, runner)
         except BaseException:
