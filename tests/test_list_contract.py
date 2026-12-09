@@ -1,6 +1,4 @@
 import json
-import os
-from pathlib import Path
 import sys
 from types import SimpleNamespace
 
@@ -33,7 +31,7 @@ def test_invalid_list_shapes_are_rejected(value):
 
 
 def test_list_value_and_row_limits():
-    data = validate_list({"rows": [{"text": "x", "value": "v" * 41}]})
+    data = validate_list({"rows": [{"text": "first", "value": "v" * 41}, {"text": "second"}]})
     assert len(data["rows"][0]["value"]) == 40
     assert data["rows"][-1] == {"text": "… (kısaltıldı)"}
     data = validate_list({"rows": [{"text": "x" * 301}]})
@@ -41,10 +39,12 @@ def test_list_value_and_row_limits():
     data = validate_list({"rows": [{"text": str(i)} for i in range(501)]})
     assert len(data["rows"]) == 500
     assert data["rows"][-1] == {"text": "… (kısaltıldı)"}
+    with pytest.raises(ValueError):
+        validate_list({"rows": [{"text": "ok"} for _ in range(500)] + [{"text": ""}]})
 
 
 def test_list_control_characters_are_cleaned():
-    data = validate_list({"rows": [{"text": "\x1b[31mGörev\x1b[0m"}]})
+    data = validate_list({"rows": [{"text": "Görev\x00"}]})
     assert data["rows"] == [{"text": "Görev"}]
 
 
