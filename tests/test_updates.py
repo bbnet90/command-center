@@ -168,7 +168,7 @@ def _revision_module(revision):
 
 def _assert_pep427_path(path):
     assert re.fullmatch(
-        r"[A-Za-z0-9_.]+-[A-Za-z0-9_.+!]+-(?:[0-9][A-Za-z0-9_]*)?-"
+        r"[A-Za-z0-9_.]+-[A-Za-z0-9_.+!]+(?:-[0-9][A-Za-z0-9_]*)?-"
         r"[A-Za-z0-9_.]+-[A-Za-z0-9_.]+-[A-Za-z0-9_.]+\.whl",
         Path(path).name,
     )
