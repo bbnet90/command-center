@@ -22,10 +22,48 @@ Enter ile kaynağı ve komutu incele, y ile kurulumu onayla.
 | [ / ] | Panel sırasını değiştir |
 | Enter | Panelin programını aç veya soruyu gönder |
 | l / t | Yerleşimi veya temayı değiştir |
-| m | Kataloğu aç. Enter kurulum, u güncelleme, b geri alma, x kaldırma |
+| m | Kataloğu aç. Enter ile kurulum, x ile kaldırma planını gör |
 | y / Esc | İşlemi onayla / pencereyi kapat |
 | ? | Yardımı aç |
 | q / Ctrl+C | Çık |
+
+
+## Modül sözleşmesi
+
+Python paneli, kurulu paketin pyproject.toml dosyasında command_center.panels
+giriş noktası grubuna kaydedilen sıfır argümanlı bir fonksiyondur. Fonksiyon
+{"title": "Başlık", "lines": ["Satır"]} biçiminde blok döndürür.
+İsteğe bağlı open alanı, Enter ile çalıştırılacak argüman listesidir.
+
+Aynı modül, ayrı bir sıfır argümanlı fonksiyonu command_center.lists grubuna
+kaydedebilir. Giriş noktası adı panelinkiyle aynı olmalıdır. Örnek kayıt:
+
+    [project.entry-points."command_center.lists"]
+    example = "example_plugin:items"
+
+Liste çıktısı {"rows": [{"text": "Görev", "value": "2", "done": false}]}
+şeklindedir. text boş olmayan metin olmalı; isteğe bağlı value kısa bir sağ
+alanı, done ise tamamlanma durumunu belirtir. Boş liste geçerlidir. Metinler
+temizlenir; en fazla 500 satır, satır başına 300 karakterlik metin ve 40
+karakterlik değer kabul edilir. Kırpma olduğunda son satır kısaltma bildirimidir.
+Geçersiz tek bir satır bütün listeyi reddeder.
+
+Python dışı komut modüllerinin format-1 --describe JSON çıktısına isteğe bağlı
+list alanı eklenebilir. Bu alan, panel ve open gibi doğrulanan bir argv listesidir
+ve ilk elemanı aynı çalıştırılabilir komut olmalıdır. Elle yazılan
+[[command_panel]] kayıtlarında da list = ["todo", "list"] kullanılabilir.
+modules.d kayıtlarında alan isteğe bağlıdır; eski tarifler ve kayıtlar değişmeden
+çalışır. Format numarası 1 olarak kalır.
+
+Blok ve liste çıktıları isteğe bağlı tam sayı refresh_seconds ipucu taşıyabilir.
+Çekirdek 5–3600 saniye aralığına kırpar, başka türleri yok sayar. Bu yalnızca
+bağlayıcı olmayan bir öneridir; bu aşamada zamanlayıcıya bağlanmaz ve listeler
+henüz arayüzde gösterilmez.
+
+**Salt okunur kuralı:** Blok veya liste okunurken modül hiçbir dosya, dizin,
+veritabanı ya da yapılandırma oluşturmamalı/değiştirmemeli; arka plan işi veya
+başka bir süreç başlatmamalıdır. Yalnızca önceden var olan verinin anlık
+görüntüsünü döndürmelidir.
 
 ## Veri ve ağ
 
@@ -37,14 +75,13 @@ yerleşim, tema), `~/.cache` (indirilen katalog) ve `~/.local/share` (özel mod�
 kurulumları). XDG değişkenleri bu varsayılanları değiştirir. Modül kendi
 verisini kendi seçtiği yerde tutar. Todo kullanıcı veri dizinini kullanır.
 
-Ağ isteği katalog açıldığında, modül kurulduğunda veya güncelleme hazırlanırken yapılır:
+Ağ isteği yalnızca katalog açıldığında veya modül kurulduğunda yapılır:
 
 - `command-center catalog` ve modül kataloğunu açmak (`m` ile ya da hiç modül
   kurulu değilse kendiliğinden), kataloğu raw.githubusercontent.com adresinden ister. GitHub, her indirmede olduğu gibi
   IP adresini görür. Kapatmak için `catalog --offline` kullan ya da
   `catalog_refresh = false` yaz.
-- `command-center add <id>` modülü indirir.
-- `command-center updates` sürümleri denetler. `command-center update <id>` tek modülü, `command-center update --all` uygun tüm modülleri günceller. Her işlem onay ister; `--yes` onayı atlar. `command-center rollback <id>` önceki sürüme döner. Python güncellemelerinde iki wheel saklanır; çalışma zamanı bağımlılıkları değişmişse güncelleme engellenir. Komut modüllerinde iki özel kurulum dizini tutulur. Modül verileri sürüm dizinlerinden ayrı olduğu için güncelleme ve geri alma sırasında korunur. Güvenilir commit/checksum kaydı olmayan sürümler tahmin edilmez. Komut modülleri sabitlenmiş GitHub
+- `command-center add <id>` modülü indirir.\n- `command-center update` onaydan sonra sabitlenmiş sürümü oluşturur veya indirir. Python wheel oluşturma işlemi derleme gereksinimlerini indirebilir. Komut modülü güncellemesi doğrulanmış sürüm arşivini indirir. Komut modülleri sabitlenmiş GitHub
   sürüm paketlerinden gelir ve SHA-256 ile doğrulanır. Python modüllerini pip
   veya pipx katalogdaki kaynaktan getirir. Python paneli kurulumu başarısız
   olursa çıktı, ortama uygun komutu elle yeniden çalıştırmak için ayrıca gösterir.
