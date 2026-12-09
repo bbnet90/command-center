@@ -77,7 +77,7 @@ def validate_list(value: object) -> ListData:
         raise ValueError("rows bir liste olmalı.")
     output: list[ListRow] = []
     truncated = len(rows) > MAX_ROWS
-    for row in rows[:MAX_ROWS]:
+    for index, row in enumerate(rows):
         if not isinstance(row, dict):
             raise ValueError("Liste satırı bir sözlük olmalı.")
         raw_text = row.get("text")
@@ -97,7 +97,10 @@ def validate_list(value: object) -> ListData:
             if type(row["done"]) is not bool:
                 raise ValueError("Satır done alanı boolean olmalı.")
             item["done"] = row["done"]
-        output.append(item)
+        if index < MAX_ROWS:
+            output.append(item)
+        else:
+            truncated = True
     if truncated and output:
         output[-1:] = [{"text": "… (kısaltıldı)"}]
     result: ListData = {"rows": output}
