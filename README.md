@@ -79,6 +79,24 @@ Return a plain dictionary with a non-empty string title and a list of text
 lines. An optional `open` argument list enables an explicit terminal action. Plugins can use this contract without importing the core. A load, call,
 or validation failure displays a panel error on the first load. Later failures retain the last successful data and mark it stale.
 
+A module may expose a separate list provider under the command_center.lists
+entry-point group. Its entry-point name must match the same module's
+command_center.panels name:
+
+    [project.entry-points."command_center.lists"]
+    example = "example_plugin:items"
+
+    def items():
+        return {"rows": [{"text": "Buy milk", "value": "2", "done": False}]}
+
+A list is a dictionary with a rows array. Each row requires non-empty text;
+optional value is a short right-hand value and optional done is a boolean
+completion marker. Empty lists are valid. Text is cleaned; at most 500 rows are
+accepted, with text limited to 300 characters and value to 40. When output is
+clipped, the final row is the truncation notice. A malformed row rejects the
+whole list. This stage adds the data contract and discovery only; the dashboard
+does not render or read lists yet.
+
 ## Configuration
 
 Create `$XDG_CONFIG_HOME/command-center/config.toml` (default
@@ -165,6 +183,13 @@ the entry point. See the catalog example above.
 **Contract stability.** Changes are additive. The core reads `title`, `lines` and optional `open`
 and ignores extra keys. It displays at most 100 lines of 300 characters each,
 reserving the final line for a truncation notice whenever content is clipped.
+Both block and list outputs may include an integer refresh_seconds hint. The
+core clamps valid hints to 5–3600 seconds and ignores values of other types.
+This is a non-binding suggestion only; this stage does not connect it to a timer.
+
+**Read-only rule.** Reading a block or list must not create or modify any file,
+directory, database or configuration, and must not start background services
+or other work. Providers return snapshots of already-existing state.
 
 ## Non-Python modules
 
@@ -184,7 +209,7 @@ open = ["todo"]
 The dashboard runs the argument list directly from the home directory, with
 stdin closed. Return one UTF-8 JSON document on stdout, for example
 `{"title":"Yapılacaklar","lines":["Görev yok."],"open":["todo"]}`.
-The stdout limit is 64 KiB. The optional integer `timeout` defaults to 10 seconds and accepts 1–30. Each panel loads
+The stdout limit is 64 KiB. The optional integer `timeout` defaults to 10 seconds and accepts 1–30. An optional `list` argv declares a separate list command; it follows the same validation and executable rule as `panel` and `open`. Format-1 `--describe` output may also include a `list` argv. The list command returns the same rows object. Older descriptors and `modules.d` records without `list` remain valid. Each panel loads
 independently. `check` reports errors and `doctor` lists configuration issues.
 The optional open command (explicit configuration takes precedence) runs only
 on Enter in the focused panel. The dashboard lends it the terminal and
