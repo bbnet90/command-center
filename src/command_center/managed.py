@@ -178,10 +178,11 @@ def install(item, runner):
                 archive.write_bytes(data)
                 argv = [*npm_cmd, "install", "--global", "--prefix", str(prefix), "--ignore-scripts",
                         "--offline", "--no-audit", "--no-fund", str(archive)]
-                if runner(argv, cwd=tmp).returncode:
+                if runner(argv, cwd=tmp, capture_output=True, text=True).returncode:
                     raise ValueError("npm kurulumu başarısız.")
                 row = dict(installation=token, version=version, title=item.title,
-                           panel=[item.executable], open=[item.executable])
+                           panel=[item.executable], open=[item.executable],
+                           source=item.source, sha256=item.sha256)
                 if item.data_file_env:
                     row["data_file_env"] = item.data_file_env
                 entry = entry_from(row, item.id, Processes())
@@ -227,3 +228,84 @@ def remove(key, expected_program):
             path.with_suffix(".lock").unlink(missing_ok=True)
         except OSError:
             pass
+
+def update(item, expected_program, runner):
+    """Install a verified new token and atomically switch the module record."""
+    node, npm = shutil.which("node"), shutil.which("npm")
+    if not node or not npm:
+        raise ValueError("Node.js 20+ ve npm PATH üzerinde bulunmalı.")
+    npm_cmd = [npm]
+    if os.name == "nt":
+        npm_cli = Path(npm).parent / "node_modules/npm/bin/npm-cli.js"
+        if not npm_cli.is_file():
+            raise ValueError(f"npm-cli.js bulunamadı: {npm_cli}. Standart bir Node.js kurulumu gerekir.")
+        npm_cmd = [node, str(npm_cli)]
+    version_output = subprocess.check_output([node, "--version"], text=True, timeout=5)
+    if int(version_output.strip().lstrip("v").split(".")[0]) < 20:
+        raise ValueError("Node.js 20+ gerekli.")
+    path = record(item.id)
+    with exclusive():
+        old = tomllib.loads(path.read_text(encoding="utf8"))
+        if old.get("source") != item.source or old.get("sha256") is None:
+            raise ValueError("Mevcut kurulumda güvenilir kaynak/checksum kaydı yok; otomatik güncelleme engellendi.")
+        old_entry = entry_from(old, item.id, Processes())
+        if old_entry.argv[0] != expected_program or not Path(expected_program).is_file():
+            raise ValueError("Modül kaydı değişti veya kurulu dosya eksik; listeyi yenileyin.")
+        try:
+            data = download(item.source)
+        except HTTPException as exc:
+            raise ValueError("Paket indirilemedi.") from exc
+        if hashlib.sha256(data).hexdigest() != item.sha256:
+            raise ValueError("SHA-256 uyuşmuyor.")
+        version = manifest_version(data, item.executable)
+        token = uuid4().hex
+        prefix = prefixes(item.id) / token
+        prefix.mkdir(parents=True)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                archive = Path(tmp) / "package.tgz"
+                archive.write_bytes(data)
+                argv = [*npm_cmd, "install", "--global", "--prefix", str(prefix), "--ignore-scripts",
+                        "--offline", "--no-audit", "--no-fund", str(archive)]
+                if runner(argv, cwd=tmp, capture_output=True, text=True).returncode:
+                    raise ValueError("npm kurulumu başarısız.")
+                row = dict(installation=token, version=version, title=item.title,
+                           panel=[item.executable], open=[item.executable],
+                           source=item.source, sha256=item.sha256)
+                if item.data_file_env:
+                    row["data_file_env"] = item.data_file_env
+                entry = entry_from(row, item.id, Processes())
+                entry.argv.extend(["panel", "--describe"])
+                descriptor = entry.read_json()
+                if (not isinstance(descriptor, dict) or type(descriptor.get("format")) is not int
+                        or descriptor["format"] != 1 or descriptor.get("id") != item.id
+                        or descriptor.get("version") != version or descriptor.get("kind") != "command"):
+                    raise ValueError("Modül tarifi katalogla uyuşmuyor.")
+                for field in ("panel", "open"):
+                    args = descriptor.get(field)
+                    if not valid_argv(args) or args[0] != item.executable:
+                        raise ValueError("Modül komutu katalogla uyuşmuyor.")
+                if "list" in descriptor:
+                    args = descriptor["list"]
+                    if not valid_argv(args) or args[0] != item.executable:
+                        raise ValueError("Modül liste komutu geçersiz.")
+                row.update({k: descriptor.get(k) for k in ("title", "panel", "open")})
+                if "list" in descriptor:
+                    row["list"] = descriptor["list"]
+                entry_from(row, item.id, entry.processes)
+                content = "".join(f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in row.items())
+                atomic_write(path, content.encode())
+                return old, row
+        except BaseException:
+            shutil.rmtree(prefix, ignore_errors=True)
+            remove_empty_prefix(prefix.parent)
+            raise
+
+
+def restore_record(key, row):
+    """Switch a managed module to a previously verified installation token."""
+    entry = entry_from(row, key, Processes())
+    if not Path(entry.argv[0]).is_file():
+        raise ValueError("Önceki komut modülünün kurulum dosyası eksik.")
+    content = "".join(f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in row.items())
+    atomic_write(record(key), content.encode())

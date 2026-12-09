@@ -225,13 +225,13 @@ directories: `~/.config` (configuration and `modules.d` registrations),
 installations under `packages`). The XDG variables override these defaults.
 A module keeps its own data where it chooses; Todo uses your user data directory.
 
-Network requests happen only when the catalog is opened or a module is installed:
+Network requests happen when the catalog is opened, a module is installed, or an update is built/downloaded:
 
 - `command-center catalog` and opening the module catalog (with `m`, or
   automatically when no module is installed) request the catalog from
   raw.githubusercontent.com. GitHub sees your IP address, as with
   any download. Use `catalog --offline` or set `catalog_refresh = false` to stop this.
-- `command-center add <id>` downloads the module. Command modules come from
+- `command-center add <id>` downloads the module.\n- `command-center update` builds or downloads the pinned revision after confirmation. Python wheel builds may fetch build-system requirements; command-module updates download a verified release archive.\n  Command modules come from
   pinned GitHub release tarballs and are checked against a SHA-256 digest.
   Python modules are fetched by pip or pipx from the catalog source.
 - Starting the dashboard with at least one module installed, `list`, `remove`

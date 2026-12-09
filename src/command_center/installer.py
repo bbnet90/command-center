@@ -202,6 +202,8 @@ def manage(action, key, yes, entries, *, env=None, runner=None, emit=line, confi
                     install(item, runner)
                 else:
                     remove(key, entries[key].argv[0])
+                    from .updates import forget
+                    forget(key)
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
                 emit(str(exc))
                 return 1
@@ -233,6 +235,10 @@ def manage(action, key, yes, entries, *, env=None, runner=None, emit=line, confi
         if not adding and installed.intersection(affected):
             emit("Kaldırma doğrulanamadı.")
             return 1
+        if not adding:
+            from .updates import forget
+            for module_key in (affected if not managed else [key]):
+                forget(module_key)
         emit("Kuruldu ve bağlandı." if adding else "Paket kaldırıldı.")
         return 0
     except (EOFError, KeyboardInterrupt):
