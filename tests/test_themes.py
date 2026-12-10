@@ -82,3 +82,21 @@ def test_textual_theme_uses_truecolor_or_256_palette():
     assert truecolor.surface == truecolor.panel == truecolor.boost
     assert truecolor.surface == truecolor.background
     assert truecolor.variables["text-muted"] == preset.dim
+
+
+@pytest.mark.parametrize("color_system", ["truecolor", "256"])
+@pytest.mark.parametrize("preset_id", [p.id for p in THEMES])
+def test_focused_row_text_is_theme_background(preset_id, color_system):
+    """Focused rows draw text in block-cursor-foreground on a primary bar.
+
+    The text must be the theme background, not the foreground, otherwise the
+    text and the bar have the same color and the focused row is unreadable.
+    """
+    preset = find_theme(preset_id)
+    theme = to_textual_theme(preset, color_system)
+    expected_bg = preset.bg if color_system == "truecolor" else xterm_256_hex(preset.bg256)
+    expected_fg = preset.fg if color_system == "truecolor" else xterm_256_hex(preset.fg256)
+
+    assert theme.variables["block-cursor-foreground"] == expected_bg
+    assert theme.variables["block-cursor-foreground"] != theme.primary
+    assert contrast_ratio(expected_bg, expected_fg) >= 4.5
