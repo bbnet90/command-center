@@ -83,7 +83,7 @@ def test_focus_order_layout_and_theme(monkeypatch):
         app = Dashboard()
         async with app.run_test(size=(80, 30)) as p:
             assert app.focused is app.query_one(Input)
-            assert app.theme == "textual-dark" and app.preset == "two-column"
+            assert app.theme == "sari" and app.preset == "two-column"
             grid = app.query_one("#sections")
             assert not grid.has_class("wide")
             await p.resize_terminal(110, 30)
@@ -94,7 +94,7 @@ def test_focus_order_layout_and_theme(monkeypatch):
             assert [s.key for s in app.sections] == ["b", "a"]
             await p.press("l", "t")
             assert not grid.has_class("wide")
-            assert app.theme != "textual-dark"
+            assert app.theme == "mavi"
             await p.press("shift+tab")
             assert app.focused is app.sections[0]
         saved = Dashboard()
@@ -103,6 +103,53 @@ def test_focus_order_layout_and_theme(monkeypatch):
         assert state.read_seen([]) == {"demo"}
     asyncio.run(exercise())
 
+
+
+def test_theme_config_and_state_precedence(monkeypatch):
+    from command_center.themes import DEFAULT_THEME
+
+    setup(monkeypatch, [panel("a")])
+    (config_dir() / "config.toml").write_text('theme = "mavi"\ncatalog_refresh = false')
+
+    assert Dashboard().theme == "mavi"
+    state.save(theme="mor")
+    assert Dashboard().theme == "mor"
+
+    state.save(theme="textual-dark")
+    assert Dashboard().theme == DEFAULT_THEME
+
+
+def test_theme_cycle_wraps_and_persists_identity(monkeypatch):
+    from command_center.themes import THEME_IDS
+
+    setup(monkeypatch, [panel("a")])
+
+    async def exercise():
+        app = Dashboard()
+        async with app.run_test() as pilot:
+            assert app.theme == THEME_IDS[0] == "sari"
+            for expected in (*THEME_IDS[1:], THEME_IDS[0]):
+                await pilot.press("t")
+                assert app.theme == expected
+                assert state.preferences()["theme"] == expected
+    asyncio.run(exercise())
+
+
+def test_dashboard_uses_xterm_fallback_when_console_is_256_color(monkeypatch):
+    from textual import constants
+    from command_center.themes import find_theme, xterm_256_hex
+
+    setup(monkeypatch, [panel("a")])
+    monkeypatch.setattr(constants, "COLOR_SYSTEM", "256")
+    app = Dashboard()
+    preset = find_theme("sari")
+
+    assert app.console.color_system == "256"
+    assert app.theme == "sari"
+    assert app.get_theme("sari").primary == xterm_256_hex(preset.fg256)
+    assert app.get_theme("sari").background == xterm_256_hex(preset.bg256)
+    assert app.get_theme("sari").secondary == xterm_256_hex(preset.dim256)
+    assert set(app.available_themes) == set(("sari", "mavi", "kirmizi", "yesil", "mor", "gri"))
 
 def test_llm(monkeypatch, capsys):
     gate = Event()
@@ -356,7 +403,7 @@ def test_responsive_panels_and_help(monkeypatch, size):
                            for row in section.query_one(Static).content.plain.splitlines())
                 assert "güncellendi" in section.border_subtitle
             section.focus()
-            for theme in ("textual-light", "textual-dark", "nord"):
+            for theme in ("sari", "mavi", "kirmizi"):
                 app.theme = theme
                 await pilot.pause()
                 assert app.focused is section, (app.focused, section.has_focus, theme)

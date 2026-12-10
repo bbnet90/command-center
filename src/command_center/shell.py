@@ -24,6 +24,7 @@ from .package_process import PackageProcess
 from .plugins import discover, inspect_panel
 from .rendering import PANEL_WIDTH, clipped
 from .text import clean
+from . import themes
 
 
 HINTS = "Tab odak · ↑↓ kaydır · r yenile · [ ] taşı · l yerleşim · t tema · m modüller · q çık"
@@ -222,9 +223,20 @@ class Dashboard(App):
         self.preset = saved.get("layout", defaults.get("layout"))
         if self.preset != "two-column":
             self.preset = "single"
-        theme = saved.get("theme", defaults.get("theme"))
-        if isinstance(theme, str) and theme in self.available_themes:
-            self.theme = theme
+        # Restrict the dashboard to its six supported presets. Textual registers
+        # built-in themes during App initialization, so remove those before adding ours.
+        for theme_id in tuple(self.available_themes):
+            self.unregister_theme(theme_id)
+        for preset in themes.THEMES:
+            self.register_theme(themes.to_textual_theme(preset, self.console.color_system))
+
+        if "theme" in saved:
+            selected_theme = saved.get("theme")
+        else:
+            selected_theme = defaults.get("theme")
+        if themes.find_theme(selected_theme) is None:
+            selected_theme = themes.DEFAULT_THEME
+        self.theme = selected_theme
         self.sections = [Section(k, self.entries[k]) for k in self.visible(order, saved)]
 
     async def shutdown(self):
@@ -318,8 +330,8 @@ class Dashboard(App):
             self.push_screen(KeyHelp())
 
     def action_cycle_theme(self):
-        themes = list(self.available_themes)
-        self.theme = themes[(themes.index(self.theme) + 1) % len(themes)]
+        index = themes.THEME_IDS.index(self.theme)
+        self.theme = themes.THEME_IDS[(index + 1) % len(themes.THEME_IDS)]
         state.save(theme=self.theme)
 
     def action_move(self, delta):

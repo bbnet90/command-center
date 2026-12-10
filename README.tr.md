@@ -28,6 +28,31 @@ Enter ile kaynağı ve komutu incele, y ile kurulumu onayla.
 | q / Ctrl+C | Çık |
 
 
+## Temalar
+
+Dashboard altı sabit, tek renk ailesine dayalı palet sunar. Modüller renk
+seçmez; modül panellerinin yazı ve çerçeve renklerini etkin tema belirler.
+
+| Etiket | Kimlik |
+| --- | --- |
+| Sarı | `sari` |
+| Mavi | `mavi` |
+| Kırmızı | `kirmizi` |
+| Yeşil | `yesil` |
+| Mor | `mor` |
+| Gri | `gri` |
+
+`~/.config/command-center/config.toml` içine `theme = "sari"` (veya
+tablodaki başka bir kimlik) yaz. Varsayılan tema `sari`dir. state.json içindeki
+geçerli tema seçimi config.toml değerinden önceliklidir. Bilinmeyen kimlikler
+(eski Textual tema adları dâhil) sessizce `sari` temasına döner. Altı temayı
+sırayla gezmek için `t` tuşuna bas.
+
+Truecolor terminaller paletin tam hex renklerini kullanır. Diğer renk
+modlarında xterm-256 yedekleri seçilir (indeksler 16–255 aralığındadır).
+Yedek paletin zemin renkleri xterm gri rampasından gelen nötr, siyaha yakın
+koyu grilerdir; truecolor zeminleri de çok koyu ve düşük doygunlukludur.
+
 ## Modül sözleşmesi
 
 Python paneli, kurulu paketin pyproject.toml dosyasında command_center.panels
