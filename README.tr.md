@@ -75,17 +75,21 @@ yerleşim, tema), `~/.cache` (indirilen katalog) ve `~/.local/share` (özel mod�
 kurulumları). XDG değişkenleri bu varsayılanları değiştirir. Modül kendi
 verisini kendi seçtiği yerde tutar. Todo kullanıcı veri dizinini kullanır.
 
-Ağ isteği yalnızca katalog açıldığında veya modül kurulduğunda yapılır:
+Ağ isteği yalnızca katalog açıldığında, modül kurulduğunda veya bir güncelleme
+oluşturulup indirildiğinde yapılır:
 
 - `command-center catalog` ve modül kataloğunu açmak (`m` ile ya da hiç modül
   kurulu değilse kendiliğinden), kataloğu raw.githubusercontent.com adresinden ister. GitHub, her indirmede olduğu gibi
   IP adresini görür. Kapatmak için `catalog --offline` kullan ya da
   `catalog_refresh = false` yaz.
-- `command-center add <id>` modülü indirir.\n- `command-center update` onaydan sonra sabitlenmiş sürümü oluşturur veya indirir. Python wheel oluşturma işlemi derleme gereksinimlerini indirebilir. Komut modülü güncellemesi doğrulanmış sürüm arşivini indirir. Komut modülleri sabitlenmiş GitHub
+- `command-center add <id>` modülü indirir. Komut modülleri sabitlenmiş GitHub
   sürüm paketlerinden gelir ve SHA-256 ile doğrulanır. Python modüllerini pip
   veya pipx katalogdaki kaynaktan getirir. Python paneli kurulumu başarısız
   olursa çıktı, ortama uygun komutu elle yeniden çalıştırmak için ayrıca gösterir.
   Komutu terminalde çalıştırdıktan sonra panelin bulunması için panoyu yeniden aç.
+- `command-center update` onaydan sonra sabitlenmiş sürümü oluşturur veya indirir.
+  Python wheel oluşturma işlemi derleme gereksinimlerini indirebilir. Komut
+  modülü güncellemesi doğrulanmış sürüm arşivini indirir.
 - En az bir modül kuruluyken Dashboard’u açmak, `list`, `remove` ve `doctor`
   katalog isteği yapmaz.
 
