@@ -183,10 +183,11 @@ class SideBlock(Static):
         self.border_title = self.caption
 
     def resize_by(self, rows=0, columns=0):
+        # outer_size includes the border; size does not, and styles set the outer box.
         if rows:
-            self.styles.height = max(3, self.size.height + rows)
+            self.styles.height = max(3, self.outer_size.height + rows)
         if columns and self.parent is not None:
-            self.parent.styles.width = max(12, self.parent.size.width + columns)
+            self.parent.styles.width = max(12, self.parent.outer_size.width + columns)
 
 
 class PanelBody(VerticalScroll):
