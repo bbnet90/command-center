@@ -41,7 +41,7 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
 ## 5. Tercihler ekranı
 
 - Btop benzeri bir pencere olarak merkezde açılır.
-- `s` tuşu ile açılır. Fare ile tıklama desteklenmez.
+- `o` tuşu ile açılır. Fare ile tıklama desteklenmez. (Güncelleme: `s` boyutlandırma için ayrılmıştır, bölüm 4.)
 - İçerik: tema (hazır paletlerden seçim), dil (Türkçe ve İngilizce), 4. sütun aç/kapa, modül tutturma ekranı, çıkış.
 - Modül tutturma ekranında ok tuşları ile gezilir, Enter ile modül tutturulur.
 - Çıkış onaysız doğrudan kapanır.
