@@ -132,5 +132,8 @@ def to_textual_theme(
             "text": foreground,
             "text-muted": muted,
             "text-disabled": muted,
+            # Focused list rows draw text in this color on the primary-colored
+            # cursor bar. Use the theme background so the text stays readable.
+            "block-cursor-foreground": background,
         },
     )
