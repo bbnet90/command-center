@@ -10,6 +10,7 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
   - 3 sütun düzeninde: sol, orta, sağ
   - 4 sütun düzeninde: 1. sütun (opsiyonel, yeni), 2. sütun (sol), 3. sütun (orta), 4. sütun (sağ)
 - Orta sütun her düzende orta sütundur. Eklenen 4. sütun en soldaki sütun olur.
+- **Soru kutusu yoktur.** Yapay zeka desteği çekirdeğin parçası değildir; bir modül olarak gelir (bölüm 3 ve 12).
 
 ## 2. Sütun tipleri
 
@@ -22,7 +23,7 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
 **Orta sütun (özel):**
 - Eski liste mantığında çalışır.
 - Yeni eklenen modüller listenin altına gelir.
-- Modüller yukarı ve aşağı taşınabilir. Bu, mevcut sıralama davranışıyla aynıdır.
+- Modüller yukarı ve aşağı taşınabilir (`[` ve `]`). Bu, mevcut sıralama davranışıyla aynıdır.
 - Modüllerin boyutu değişmez.
 - Yan sütunlar genişlediğinde orta sütun daralır, küçüldüğünde genişler.
 
@@ -31,6 +32,7 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
 - Modüller sol, sağ ve (açıksa) 4. sütun arasında taşınabilir.
 - "Şimdi çalıyor" ve "yapay zeka" blokları da diğer modüller gibi taşınabilir. Sağdan sola ya da tersine geçebilirler.
 - Varsayılan düzen ilk açılışta şu şekildedir: sol sütunda todo, sağda şimdi çalıyor ve altında yapay zeka. Bu düzen sonradan tamamen değiştirilebilir.
+- **Yapay zeka bloğu bir modüldür.** Yapay zeka modülü kurulu değilse blok "henüz yapay zeka desteği eklenmedi" yazar. Kurulduğunda kendi içeriğini kendisi sağlar.
 
 ## 4. Boyutlandırma
 
@@ -73,19 +75,20 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
 
 1. **Sözleşme (contract):** sütun modeli, minimum genişlik hesabı, modül tutturma veri yapısı, ayar dosyası biçimi
 2. **Tema temeli:** hazır palet, arka plan ve yazı rengi çiftleri, 256 renk yedeği
-3. **Sütun iskeleti:** üst çubuk, 3 sütun, orta liste, boşluk alanı
+3. **Sütun iskeleti:** üst çubuk, 3 sütun, orta liste, boşluk alanı. Soru kutusu bu aşamada kaldırılır; LLM çekirdekten çıkar.
 4. **Panel durumları ve hatalar:** popup, modül içi hata, liste kaydırma, küçük pencere uyarısı (TR/EN)
 5. **Tercihler ekranı:** tema, dil, çıkış, modül tutturma ekranı
 6. **Yan sütunlar:** modül tutturma, yükseklik oranı, taşıma, `w/a/s/d` ile boyutlandırma
 7. **Modüller tek tek:** todo-cli, budget-stream, home-inventory
 8. **Şimdi çalıyor modülü:** MPRIS okuma, başlık, ilerleme göstergesi (kontrol düğmesi yok)
 9. **Opsiyonel 4. sütun:** tercihten açma ve kapama, minimum genişlik kuralı
+10. **Yapay zeka modülü:** çekirdek dışında, kurulduğunda AI bloğunu doldurur (bölüm 12)
 
 ## 10. Açık noktalar
 
 - Düzen ve tutturma ayarları her değişiklikte mi, yoksa çıkışta mı kaydedilsin?
 - Yan sütunlarda modül taşıma tuşları (henüz belirlenmedi).
-- Ok tuşlarının davranışı: blok içi kaydırma mı önce, bölge geçişi mi; sınırda ne olacak?
+- Ok tuşlarının davranışı: ← → bölgeler arası geçiş, ↑ ↓ odaklı bölge içinde kaydırma (karar verildi, Stage 3 PR'ında dokümana işlenecek).
 - Sürükleme ile ayırıcıyı tutarken fare hareketinin çözünürlüğü (hücre bazlı mı, piksel bazlı mı?). Terminal fare desteği piksel değil hücre bazlı olduğu için hücre bazlı varsayılmıştır.
 
 ## 11. Test
@@ -96,3 +99,12 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
 - Tercihten 4. sütunun açılıp kapanması
 - Türkçe ve İngilizce küçük pencere uyarısı
 - İlk açılış düzeni ve sonradan düzenlemenin kalıcılığı
+- Yapay zeka modülü kurulu değilken AI bloğunun "henüz yapay zeka desteği eklenmedi" göstermesi
+
+## 12. Yapay zeka (LLM) ilkesi
+
+- Yapay zeka desteği çekirdeğin bağımlılığı değildir. Çekirdek bir model sağlayıcısı içermez ve bir model olmadan da tam çalışır.
+- Yapay zeka, kataloğdan kurulan ayrı bir modüldür. Kurulu olduğunda kendi sağlayıcısını ve AI bloğunu kendisi sağlar.
+- Çekirdek, mevcut `command_center.llm` giriş noktası sözleşmesi üzerinden sağlayıcıyı keşfeder; sağlayıcı yoksa AI bloğu yer tutucu metnini gösterir.
+- Çekirdekte soru kutusu yoktur. Kullanıcı yapay zekaya soru sormak isterse bunu AI modülünün kendi arayüzünde yapar.
+- Model boyutu ve seçimi (~4B sınıfı varsayılan, daha büyük modeller için kullanıcı seçimi) modül sorumluluğundadır, çekirdeğin değil.
