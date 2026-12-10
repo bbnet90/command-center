@@ -41,7 +41,7 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
 ## 5. Tercihler ekranı
 
 - Btop benzeri bir pencere olarak merkezde açılır.
-- `o` tuşu ile açılır. Fare ile tıklama desteklenmez. (Güncelleme: `s` boyutlandırma için ayrılmıştır, bölüm 4.)
+- `o` tuşu ile açılır. Fare ile tıklama desteklenmez. (`s` tuşu boyutlandırma için ayrılmıştır, bölüm 4.)
 - İçerik: tema (hazır paletlerden seçim), dil (Türkçe ve İngilizce), 4. sütun aç/kapa, modül tutturma ekranı, çıkış.
 - Modül tutturma ekranında ok tuşları ile gezilir, Enter ile modül tutturulur.
 - Çıkış onaysız doğrudan kapanır.
@@ -50,7 +50,8 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
 
 - **3 sütun:** her sütunun minimum genişliği, ana alanın 5 eşit sütunundan hesaplanır.
 - **4 sütun:** her sütunun minimum genişliği, ana alanın 6 eşit sütunundan hesaplanır.
-- Pencere bu sınırın altına düşerse tüm işlevler durur ve ekranda yalnızca şu mesaj görünür:
+- **Minimum yükseklik:** 24 satır.
+- Pencere bu sınırların altına düşerse tüm işlevler durur ve ekranda yalnızca şu mesaj görünür:
   - Türkçe: `!! Pencere Boyutu Çok Küçük !!`
   - İngilizce: `!! Window Size Too Small !!`
 - Pencere büyüdüğünde işlevler kaldığı yerden devam eder.
@@ -75,7 +76,7 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
 3. **Sütun iskeleti:** üst çubuk, 3 sütun, orta liste, boşluk alanı
 4. **Panel durumları ve hatalar:** popup, modül içi hata, liste kaydırma, küçük pencere uyarısı (TR/EN)
 5. **Tercihler ekranı:** tema, dil, çıkış, modül tutturma ekranı
-6. **Yan sütunlar:** modül tutturma, yükseklik oranı, taşıma, `w/a/s/d` ve fare ile boyutlandırma
+6. **Yan sütunlar:** modül tutturma, yükseklik oranı, taşıma, `w/a/s/d` ile boyutlandırma
 7. **Modüller tek tek:** todo-cli, budget-stream, home-inventory
 8. **Şimdi çalıyor modülü:** MPRIS okuma, başlık, ilerleme göstergesi (kontrol düğmesi yok)
 9. **Opsiyonel 4. sütun:** tercihten açma ve kapama, minimum genişlik kuralı
@@ -83,13 +84,14 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
 ## 10. Açık noktalar
 
 - Düzen ve tutturma ayarları her değişiklikte mi, yoksa çıkışta mı kaydedilsin?
-- Yan sütunlarda modül taşımak için tuş seçimi (orta sütundaki `Shift+↑/↓` yöntemi korunacak mı?).
+- Yan sütunlarda modül taşıma tuşları (henüz belirlenmedi).
+- Ok tuşlarının davranışı: blok içi kaydırma mı önce, bölge geçişi mi; sınırda ne olacak?
 - Sürükleme ile ayırıcıyı tutarken fare hareketinin çözünürlüğü (hücre bazlı mı, piksel bazlı mı?). Terminal fare desteği piksel değil hücre bazlı olduğu için hücre bazlı varsayılmıştır.
 
 ## 11. Test
 
 - 3 sütun ve 4 sütun düzenleri, farklı pencere boyutları
-- Minimum boyut altı ve üstü geçişleri
+- Minimum boyut altı ve üstü geçişleri (genişlik ve 24 satır yükseklik)
 - Oranların küçülen pencerede korunması
 - Tercihten 4. sütunun açılıp kapanması
 - Türkçe ve İngilizce küçük pencere uyarısı
