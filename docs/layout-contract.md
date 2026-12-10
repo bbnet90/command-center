@@ -16,6 +16,7 @@ This document defines the dashboard layout, sizing, persistence, and reserved-ke
 | **Block** | The bounded display area occupied by a pinned module in a side or extra column. A block can be selected and resized. |
 | **Height ratio** | The share of a side or extra column's available height assigned to one pinned module. The ratios within an occupied column sum to 1.0. |
 | **Minimum column width** | The minimum width required for each column, calculated from the main area's total width and the active column count. |
+| **Minimum height** | The minimum terminal height of 24 rows required for the dashboard to function. |
 | **Too-small state** | The restricted dashboard state entered when the available window width or height is below the minimum required for the active layout. Only the localized size warning is displayed. |
 
 ## 2. Layout model
@@ -114,7 +115,7 @@ The user can resize the layout by dragging:
 
 ## 4. Too-small state
 
-The dashboard enters the too-small state when the available window width or height is below the minimum required for the current column count. The width minimum is governed by the formulas in Section 3. The height minimum is the dashboard's required minimum height.
+The dashboard enters the too-small state when the available window width or height is below the minimum required for the current column count. The width minimum is governed by the formulas in Section 3. The height minimum is 24 terminal rows.
 
 While in this state:
 
@@ -176,15 +177,16 @@ The right-column placements must have height ratios that sum to 1.0. The precise
 | `a` | Shrink the selected block to the left (decrease width). |
 | `Esc` | Go back or close the current view. |
 
-The resize-key meanings apply independently of the current dashboard view. Middle-column list entries remain fixed-size as defined in Section 2.2.
+The resize-key meanings apply independently of the current dashboard view. Middle-column list entries remain fixed-size as defined in Section 2.2. The arrow keys are not reserved by this contract yet; see Section 7.
 
 ## 7. Open decisions
 
 The following decisions remain open and are not resolved by this contract:
 
 1. **When to save the layout:** save after every change, or save only when the application quits.
-2. **Side-column module movement keys:** which keys move pinned modules between the left, right, and extra columns.
+2. **Side-column module movement keys:** which keys move pinned modules between the left, right, and extra columns. No Shift+arrow binding is assumed.
 3. **Mouse resize resolution:** whether dragging uses terminal-cell resolution or pixel resolution.
+4. **Arrow-key behavior:** whether ↑/↓ scroll inside the focused block first and ← / → move focus between regions, or the reverse, and how the two are resolved at block edges.
 
 ## 8. Acceptance for this stage
 
