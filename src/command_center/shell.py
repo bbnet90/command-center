@@ -12,22 +12,25 @@ from rich.text import Text
 from .background import background
 from textual.app import App, ComposeResult, SuspendNotSupported
 from textual.binding import Binding
-from textual.containers import Container, Vertical, VerticalScroll
+from textual.containers import Container, Horizontal, Vertical, VerticalScroll
 from textual.message import Message
 from textual.screen import ModalScreen
-from textual.widgets import Input, Static
+from textual.widgets import Static
 
-from . import llm, state
+from . import state
 from .command_panels import CommandLookupError, Processes, resolve_command
 from .config import read_order, refresh_interval, settings
 from .package_process import PackageProcess
 from .plugins import discover, inspect_panel
-from .rendering import PANEL_WIDTH, clipped
+from .rendering import clipped
 from .text import clean
 from . import themes
 
 
-HINTS = "Tab odak · ↑↓ kaydır · r yenile · [ ] taşı · l yerleşim · t tema · m modüller · q çık"
+HINTS = "Tab odak · ←→ bölge · ↑↓ kaydır · wasd boyut · r yenile · [ ] taşı · t tema · m modüller · q çık"
+MIN_HEIGHT = 24
+MIN_WIDTH = 60
+TOO_SMALL = "!! Pencere Boyutu Çok Küçük !!"
 
 
 class KeyHelp(ModalScreen):
@@ -37,12 +40,13 @@ class KeyHelp(ModalScreen):
         yield Static(Text(
             "Klavye yardımı\n"
             "Tab / Shift+Tab · Sonraki / önceki odak\n"
-            "↑ ↓ / PgUp PgDn · Paneli kaydır\n"
+            "← / → · Önceki / sonraki bölge\n"
+            "↑ ↓ / PgUp PgDn · Bölge içinde kaydır\n"
+            "w a s d · Seçili bloğun boyutunu değiştir\n"
             "r / R · Paneli / tümünü yenile\n"
             "[ / ] · Paneli yukarı / aşağı taşı\n"
-            "l / t · Yerleşimi / temayı değiştir\n"
-            "Enter · Paneli aç veya soruyu gönder\n"
-            "Esc · Yanıtı iptal et veya pencereyi kapat\n"
+            "t · Temayı değiştir\n"
+            "Enter · Paneli aç\n"
             "m · Katalog: Enter kur, x kaldır, y onayla\n"
             "? · Yardım   q / Ctrl+C · Çık"
         ))
@@ -166,6 +170,26 @@ class Section(VerticalScroll):
     on_blur = redraw
 
 
+class SideBlock(Static):
+    """A focusable block in the left or right column. Resized with w/a/s/d."""
+
+    can_focus = True
+
+    def __init__(self, caption, body):
+        super().__init__(Text(body), markup=False)
+        self.caption = caption
+
+    def on_mount(self):
+        self.border_title = self.caption
+
+    def resize_by(self, rows=0, columns=0):
+        # outer_size includes the border; size does not, and styles set the outer box.
+        if rows:
+            self.styles.height = max(3, self.outer_size.height + rows)
+        if columns and self.parent is not None:
+            self.parent.styles.width = max(12, self.parent.outer_size.width + columns)
+
+
 class PanelBody(VerticalScroll):
     def on_resize(self, event):
         self.app.size_sections(self, event.size.height)
@@ -173,32 +197,41 @@ class PanelBody(VerticalScroll):
 
 
 class Dashboard(App):
-    CSS = f"""
-    Screen {{ align-horizontal: center; }}
-    #header {{ height: auto; width: 100%; align-horizontal: center; border-bottom: solid $accent; }}
-    #header > * {{ width: {PANEL_WIDTH}; max-width: 100%; }}
-    #answer {{ height: auto; max-height: 5; overflow-y: auto; }}
-    #body {{ width: 100%; align-horizontal: center; }}
-    #empty {{ width: {PANEL_WIDTH}; max-width: 100%; height: auto; padding: 1 2; color: $text-muted; }}
-    #sections {{ layout: grid; grid-size: 1; grid-rows: auto; height: auto; width: {PANEL_WIDTH}; max-width: 100%; }}
-    #sections.wide {{ grid-size: 2; width: {2 * PANEL_WIDTH}; }}
-    Section {{ border: round $secondary; height: auto; min-height: 3; max-height: 12; padding: 0 1; }}
-    Section.stale {{ border-subtitle-color: $warning; }}
-    KeyHelp {{ align: center middle; background: $background 85%; }}
-    KeyHelp Static {{ width: auto; max-width: 100%; height: auto; border: round $accent; }}
-    Section:focus {{ border: round $accent; }}
-    #hints {{ height: 1; width: 100%; border-top: none; background: $boost; }}
+    CSS = """
+    Screen { layout: vertical; }
+    #topbar { height: 3; border-bottom: solid $accent; align-horizontal: center; }
+    #greeting { width: 100%; text-align: center; }
+    #main { height: 1fr; }
+    #left, #right { width: 1fr; height: 100%; }
+    #middle { width: 2fr; height: 100%; }
+    #sections { layout: grid; grid-size: 1; grid-rows: auto; height: auto; }
+    #empty { height: auto; padding: 1 2; color: $text-muted; }
+    SideBlock { border: round $secondary; height: 1fr; padding: 0 1; }
+    SideBlock:focus { border: round $accent; }
+    Section { border: round $secondary; height: auto; min-height: 3; max-height: 12; padding: 0 1; }
+    Section.stale { border-subtitle-color: $warning; }
+    Section:focus { border: round $accent; }
+    KeyHelp { align: center middle; background: $background 85%; }
+    KeyHelp Static { width: auto; max-width: 100%; height: auto; border: round $accent; }
+    #hints { height: 1; width: 100%; border-top: none; background: $boost; }
+    #too-small { display: none; width: 100%; height: 100%; content-align: center middle; text-style: bold; }
+    Screen.too-small #topbar, Screen.too-small #main, Screen.too-small #hints { display: none; }
+    Screen.too-small #too-small { display: block; }
     """
     BINDINGS = [
         ("question_mark", "help", "Yardım"),
         ("m", "modules", "Modüller"),
-        ("escape", "cancel", "İptal"),
         ("left_square_bracket", "move(-1)", "Yukarı"),
         ("right_square_bracket", "move(1)", "Aşağı"),
-        ("l", "layout", "Yerleşim"),
         ("t", "cycle_theme", "Tema"),
         ("r", "refresh", "Yenile"),
         ("R", "refresh_all", "Tümünü yenile"),
+        ("w", "resize(1, 0)", "Yükselt"),
+        ("s", "resize(-1, 0)", "Alçalt"),
+        ("d", "resize(0, 1)", "Genişlet"),
+        ("a", "resize(0, -1)", "Daralt"),
+        Binding("left", "region(-1)", "Önceki bölge", priority=True),
+        Binding("right", "region(1)", "Sonraki bölge", priority=True),
         ("q", "quit", "Çık"),
         Binding("ctrl+c", "quit", "Çık", priority=True),
     ]
@@ -212,17 +245,11 @@ class Dashboard(App):
         self.runner = runner or self.packages.run
         self.shutdown_started = False
         self.quit_prompt = False
-        providers, selected = llm.providers()
-        self.provider = providers.get(selected)
-        self.request = 0
         self.entries = discover(self.commands)
         order = read_order()
         saved = state.preferences()
         defaults = settings()
         self.refresh_seconds = refresh_interval(defaults.get("refresh_seconds"))
-        self.preset = saved.get("layout", defaults.get("layout"))
-        if self.preset != "two-column":
-            self.preset = "single"
         # Restrict the dashboard to its six supported presets. Textual registers
         # built-in themes during App initialization, so remove those before adding ours.
         for theme_id in tuple(self.available_themes):
@@ -274,17 +301,39 @@ class Dashboard(App):
             visible = list(dict.fromkeys([k for k in saved_order if k in visible] + visible))
         return [k for k in visible if k in self.entries]
 
+    def too_small(self):
+        return self.size.height < MIN_HEIGHT or self.size.width < MIN_WIDTH
+
+    def check_action(self, action, parameters):
+        # Below the minimum size every function stops; only quitting stays available.
+        if action == "quit" or not hasattr(self, "base_screen"):
+            return True
+        return not self.too_small()
+
     def compose(self) -> ComposeResult:
-        with Vertical(id="header"):
+        with Vertical(id="topbar"):
             yield Static(id="greeting")
-            yield Input(placeholder="Soru sor" if self.provider else "Model bağlı değil",
-                        disabled=self.provider is None, max_length=500)
-            yield Static(id="answer")
-        with PanelBody(id="body", can_focus=False):
-            yield Static(id="empty")
-            with Container(id="sections"):
-                yield from self.sections
+        with Horizontal(id="main"):
+            with Vertical(id="left"):
+                yield SideBlock("Sabitlenmiş modül", "Henüz modül tutturulmadı.\nKatalog için m.")
+            with PanelBody(id="middle", can_focus=False):
+                yield Static(id="empty")
+                with Container(id="sections"):
+                    yield from self.sections
+            with Vertical(id="right"):
+                yield SideBlock("Şimdi çalıyor", "Henüz bağlı değil.")
+                yield SideBlock("Yapay zeka", "henüz yapay zeka desteği eklenmedi")
+        yield Static(TOO_SMALL, id="too-small")
         yield Static(Text(HINTS, no_wrap=True), id="hints")
+
+    def on_resize(self, event):
+        self.apply_size(event.size)
+
+    def apply_size(self, size):
+        if not hasattr(self, "base_screen"):
+            return
+        self.base_screen.set_class(size.height < MIN_HEIGHT or size.width < MIN_WIDTH, "too-small")
+        self.update_hints()
 
     def on_mount(self):
         self.base_screen = self.screen
@@ -295,6 +344,7 @@ class Dashboard(App):
         if self.refresh_seconds:
             self.set_interval(self.refresh_seconds, self.auto_refresh)
         self.update_empty()
+        self.apply_size(self.size)
         for section in self.sections:
             section.reload()
 
@@ -310,20 +360,36 @@ class Dashboard(App):
                     "Kurulu paneller için: command-center list")
         hint.update(Text(text))
 
-    def action_layout(self):
-        self.preset = "single" if self.preset == "two-column" else "two-column"
-        state.save(layout=self.preset)
-        self.size_sections(self.base_screen.query_one(PanelBody))
-
     def size_sections(self, body, height=None):
         height = height or body.size.height
-        wide = self.preset == "two-column" and self.size.width >= 2 * PANEL_WIDTH
-        body.query_one("#sections").set_class(wide, "wide")
-        columns = 2 if wide else 1
-        rows = max(1, (len(self.sections) + columns - 1) // columns)
+        rows = max(1, len(self.sections))
         limit = max(3, min(int(height * .6), height // rows))
         for section in self.sections:
             section.styles.max_height = limit
+
+    def action_region(self, delta):
+        columns = [self.base_screen.query_one(f"#{name}") for name in ("left", "middle", "right")]
+        index = 1
+        if self.focused is not None:
+            for position, column in enumerate(columns):
+                if column in self.focused.ancestors_with_self:
+                    index = position
+                    break
+        target = index + delta
+        if not 0 <= target < len(columns):
+            return
+        column = columns[target]
+        if column.id == "middle":
+            destination = self.sections[0] if self.sections else None
+        else:
+            destination = next(iter(column.query(SideBlock)), None)
+        if destination is not None:
+            destination.focus()
+
+    def action_resize(self, rows, columns):
+        if isinstance(self.focused, SideBlock):
+            self.focused.resize_by(rows, columns)
+            self.update_hints()
 
     def action_help(self):
         if self.screen is self.base_screen:
@@ -396,27 +462,6 @@ class Dashboard(App):
     def action_refresh_all(self):
         for section in self.sections:
             section.reload()
-
-    def on_input_submitted(self, event: Input.Submitted):
-        if not self.provider or not event.value.strip():
-            return
-        self.request += 1
-        self.base_screen.query_one("#answer", Static).update(Text("düşünüyor…"))
-        self.ask(self.request, event.value, llm.context(s.data for s in self.sections if s.data))
-        event.input.value = ""
-
-    @background
-    def ask(self, token, question, context):
-        response = llm.answer(self.provider, question, context)
-        self.call_from_thread(self.show_answer, token, response)
-
-    def show_answer(self, token, response):
-        if token == self.request:
-            self.base_screen.query_one("#answer", Static).update(Text(response))
-
-    def action_cancel(self):
-        self.request += 1
-        self.show_answer(self.request, "")
 
     def clock(self):
         now = datetime.now()
