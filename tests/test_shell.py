@@ -4,7 +4,7 @@ from threading import Event
 from types import SimpleNamespace
 
 import pytest
-from textual.widgets import Input, OptionList, RichLog, Static
+from textual.widgets import OptionList, RichLog, Static
 
 from command_center import catalog_store, llm, state
 from command_center.catalog import Module
@@ -13,7 +13,7 @@ from command_center.cli import main
 from command_center.installer import Environment
 from command_center.paths import config_dir, state_dir
 from command_center.rendering import PANEL_WIDTH, render
-from command_center.shell import Dashboard, Section
+from command_center.shell import Dashboard, KeyHelp, Section, SideBlock
 
 
 def entry(name, function):
@@ -62,7 +62,6 @@ def test_parallel_and_clipping(monkeypatch, capsys):
                 text = b.query_one(Static).content
                 assert len(text.plain.splitlines()) == 100
                 assert all(row.endswith("…") for row in text.plain.splitlines())
-                assert app.query_one(Input).disabled
             finally:
                 gate.set()
             await until(lambda: a.caption == "Done")
@@ -73,75 +72,134 @@ def test_parallel_and_clipping(monkeypatch, capsys):
 
 
 def test_focus_order_layout_and_theme(monkeypatch):
-    setup(monkeypatch, [panel("a"), panel("b")], [entry("model", lambda *_: "OK")])
-    (config_dir() / "config.toml").write_text('layout="two-column"\ntheme="unknown"')
+    setup(monkeypatch, [panel("a"), panel("b")])
+    (config_dir() / "config.toml").write_text('theme="unknown"')
     state_dir().mkdir(parents=True)
     (state_dir() / "state.json").write_text("bad json")
     state.mark_seen(["demo"])
 
     async def exercise():
         app = Dashboard()
-        async with app.run_test(size=(80, 30)) as p:
-            assert app.focused is app.query_one(Input)
-            assert app.theme == "textual-dark" and app.preset == "two-column"
-            grid = app.query_one("#sections")
-            assert not grid.has_class("wide")
-            await p.resize_terminal(110, 30)
-            await until(lambda: grid.has_class("wide"))
-            await p.press("tab")
+        async with app.run_test(size=(100, 30)) as p:
+            left = app.query_one("#left").query_one(SideBlock)
+            right = app.query_one("#right").query(SideBlock).first()
+            assert app.theme == "sari"
+            left.focus()
+            await p.press("right")
             assert app.focused is app.sections[0]
+            await p.press("right")
+            assert app.focused is right
+            await p.press("left", "left")
+            assert app.focused is left
+            await p.press("left")
+            assert app.focused is left
+            app.sections[0].focus()
             await p.press("right_square_bracket")
             assert [s.key for s in app.sections] == ["b", "a"]
-            await p.press("l", "t")
-            assert not grid.has_class("wide")
-            assert app.theme != "textual-dark"
-            await p.press("shift+tab")
-            assert app.focused is app.sections[0]
+            await p.press("t")
+            assert app.theme == "mavi"
         saved = Dashboard()
         assert [s.key for s in saved.sections] == ["b", "a"]
-        assert saved.preset == "single" and saved.theme == app.theme
+        assert saved.theme == app.theme
         assert state.read_seen([]) == {"demo"}
     asyncio.run(exercise())
 
 
-def test_llm(monkeypatch, capsys):
-    gate = Event()
-    calls = []
-
-    def provider(q, ctx):
-        calls.append((q, ctx))
-        if q == "wait":
-            gate.wait(3)
-        if q == "error":
-            raise ValueError
-        return "[red]" + "ğ"*2200
-
-    setup(monkeypatch, [panel("visible")], [entry("z", provider), entry("a", provider)])
-    assert main(["llm"]) == 0 and "a · seçili" in capsys.readouterr().out
-    (config_dir() / "config.toml").write_text('llm="z"')
-    assert llm.providers()[1] == "z"
+def test_side_block_resize_and_region_keys(monkeypatch):
+    setup(monkeypatch, [panel("a")])
 
     async def exercise():
         app = Dashboard()
-        async with app.run_test() as p:
-            field = app.query_one(Input)
-            output = app.query_one("#answer", Static)
-            await until(lambda: app.sections[0].data)
-            field.value = "a"*500
-            await p.press("enter")
-            await until(lambda: output.content.plain.endswith("… (kısaltıldı)"))
-            assert len(output.content.plain) == 2000 and output.content.plain.startswith("[red]")
-            assert len(calls[0][0]) == 500 and len(calls[0][1]) == 4000
-            assert calls[0][1].startswith("[red]visible")
-            field.value = "wait"
-            await p.press("enter", "escape")
-            gate.set()
+        async with app.run_test(size=(100, 40)) as p:
+            right = app.query_one("#right").query(SideBlock).first()
+            right.focus()
             await p.pause()
-            assert output.content.plain == ""
-            field.value = "error"
-            await p.press("enter")
-            await until(lambda: output.content.plain == "Model yanıt vermedi")
+            before = right.size.height
+            await p.press("w")
+            await p.pause()
+            assert right.size.height == before + 1
+            await p.press("s", "s")
+            await p.pause()
+            assert right.size.height == before - 1
+            await p.press("left")
+            assert app.focused is app.sections[0]
     asyncio.run(exercise())
+
+
+def test_too_small_stops_functions_until_resized(monkeypatch):
+    setup(monkeypatch, [panel("a")])
+
+    async def exercise():
+        app = Dashboard()
+        async with app.run_test(size=(80, 23)) as p:
+            assert app.base_screen.has_class("too-small")
+            await p.press("m")
+            assert app.screen is app.base_screen
+            await p.press("question_mark")
+            assert app.screen is app.base_screen
+            await p.resize_terminal(80, 30)
+            await p.pause()
+            assert not app.base_screen.has_class("too-small")
+            await p.press("question_mark")
+            assert isinstance(app.screen, KeyHelp)
+            await p.press("escape")
+    asyncio.run(exercise())
+
+
+def test_theme_config_and_state_precedence(monkeypatch):
+    from command_center.themes import DEFAULT_THEME
+
+    setup(monkeypatch, [panel("a")])
+    (config_dir() / "config.toml").write_text('theme = "mavi"\ncatalog_refresh = false')
+
+    assert Dashboard().theme == "mavi"
+    state.save(theme="mor")
+    assert Dashboard().theme == "mor"
+
+    state.save(theme="textual-dark")
+    assert Dashboard().theme == DEFAULT_THEME
+
+
+def test_theme_cycle_wraps_and_persists_identity(monkeypatch):
+    from command_center.themes import THEME_IDS
+
+    setup(monkeypatch, [panel("a")])
+
+    async def exercise():
+        app = Dashboard()
+        async with app.run_test() as pilot:
+            assert app.theme == THEME_IDS[0] == "sari"
+            for expected in (*THEME_IDS[1:], THEME_IDS[0]):
+                await pilot.press("t")
+                assert app.theme == expected
+                assert state.preferences()["theme"] == expected
+    asyncio.run(exercise())
+
+
+def test_dashboard_uses_xterm_fallback_when_console_is_256_color(monkeypatch):
+    from textual import constants
+    from command_center.themes import find_theme, xterm_256_hex
+
+    setup(monkeypatch, [panel("a")])
+    monkeypatch.setattr(constants, "COLOR_SYSTEM", "256")
+    app = Dashboard()
+    preset = find_theme("sari")
+
+    assert app.console.color_system == "256"
+    assert app.theme == "sari"
+    assert app.get_theme("sari").primary == xterm_256_hex(preset.fg256)
+    assert app.get_theme("sari").background == xterm_256_hex(preset.bg256)
+    assert app.get_theme("sari").secondary == xterm_256_hex(preset.dim256)
+    assert set(app.available_themes) == set(("sari", "mavi", "kirmizi", "yesil", "mor", "gri"))
+
+
+def test_llm(monkeypatch, capsys):
+    # The answer box is gone from the core dashboard. Providers are optional
+    # entry points; this checks only provider discovery and selection.
+    setup(monkeypatch, [panel("visible")], [entry("z", lambda q, ctx: "ok"), entry("a", lambda q, ctx: "ok")])
+    assert main(["llm"]) == 0 and "a · seçili" in capsys.readouterr().out
+    (config_dir() / "config.toml").write_text('llm="z"')
+    assert llm.providers()[1] == "z"
 
 
 @pytest.fixture
@@ -337,10 +395,10 @@ def test_quit_during_package_process(monkeypatch):
     asyncio.run(exercise())
 
 
-@pytest.mark.parametrize("size", [(40, 24), (50, 30), (80, 40), (120, 40)])
+@pytest.mark.parametrize("size", [(60, 24), (80, 30), (100, 40), (120, 40)])
 def test_responsive_panels_and_help(monkeypatch, size):
     from rich.cells import cell_len
-    from command_center.shell import HINTS, KeyHelp
+    from command_center.shell import HINTS
 
     setup(monkeypatch, [panel("a"), panel("b")])
 
@@ -356,7 +414,7 @@ def test_responsive_panels_and_help(monkeypatch, size):
                            for row in section.query_one(Static).content.plain.splitlines())
                 assert "güncellendi" in section.border_subtitle
             section.focus()
-            for theme in ("textual-light", "textual-dark", "nord"):
+            for theme in ("sari", "mavi", "kirmizi"):
                 app.theme = theme
                 await pilot.pause()
                 assert app.focused is section, (app.focused, section.has_focus, theme)

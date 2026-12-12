@@ -27,6 +27,69 @@ Enter ile kaynağı ve komutu incele, y ile kurulumu onayla.
 | ? | Yardımı aç |
 | q / Ctrl+C | Çık |
 
+
+## Temalar
+
+Dashboard altı sabit, tek renk ailesine dayalı palet sunar. Modüller renk
+seçmez; modül panellerinin yazı ve çerçeve renklerini etkin tema belirler.
+
+| Etiket | Kimlik |
+| --- | --- |
+| Sarı | `sari` |
+| Mavi | `mavi` |
+| Kırmızı | `kirmizi` |
+| Yeşil | `yesil` |
+| Mor | `mor` |
+| Gri | `gri` |
+
+`~/.config/command-center/config.toml` içine `theme = "sari"` (veya
+tablodaki başka bir kimlik) yaz. Varsayılan tema `sari`dir. state.json içindeki
+geçerli tema seçimi config.toml değerinden önceliklidir. Bilinmeyen kimlikler
+(eski Textual tema adları dâhil) sessizce `sari` temasına döner. Altı temayı
+sırayla gezmek için `t` tuşuna bas.
+
+Truecolor terminaller paletin tam hex renklerini kullanır. Diğer renk
+modlarında xterm-256 yedekleri seçilir (indeksler 16–255 aralığındadır).
+Yedek paletin zemin renkleri xterm gri rampasından gelen nötr, siyaha yakın
+koyu grilerdir; truecolor zeminleri de çok koyu ve düşük doygunlukludur.
+
+## Modül sözleşmesi
+
+Python paneli, kurulu paketin pyproject.toml dosyasında command_center.panels
+giriş noktası grubuna kaydedilen sıfır argümanlı bir fonksiyondur. Fonksiyon
+{"title": "Başlık", "lines": ["Satır"]} biçiminde blok döndürür.
+İsteğe bağlı open alanı, Enter ile çalıştırılacak argüman listesidir.
+
+Aynı modül, ayrı bir sıfır argümanlı fonksiyonu command_center.lists grubuna
+kaydedebilir. Giriş noktası adı panelinkiyle aynı olmalıdır. Örnek kayıt:
+
+    [project.entry-points."command_center.lists"]
+    example = "example_plugin:items"
+
+Liste çıktısı {"rows": [{"text": "Görev", "value": "2", "done": false}]}
+şeklindedir. text boş olmayan metin olmalı; isteğe bağlı value kısa bir sağ
+alanı, done ise tamamlanma durumunu belirtir. Boş liste geçerlidir. Metinler
+temizlenir; en fazla 500 satır, satır başına 300 karakterlik metin ve 40
+karakterlik değer kabul edilir. Kırpma olduğunda son satır kısaltma bildirimidir.
+Geçersiz tek bir satır bütün listeyi reddeder.
+
+Python dışı komut modüllerinin format-1 --describe JSON çıktısına isteğe bağlı
+list alanı eklenebilir. Bu alan, panel ve open gibi doğrulanan bir argv listesidir
+ve ilk elemanı aynı çalıştırılabilir komut olmalıdır. Elle yazılan
+[[command_panel]] kayıtlarında da list = ["todo", "list"] kullanılabilir.
+modules.d kayıtlarında alan isteğe bağlıdır; eski tarifler ve kayıtlar değişmeden
+çalışır. Format numarası 1 olarak kalır.
+
+Blok ve liste çıktıları isteğe bağlı tam sayı refresh_seconds ipucu taşıyabilir.
+Çekirdek 5–3600 saniye aralığına kırpar, başka türleri yok sayar. Bu yalnızca
+bağlayıcı olmayan bir öneridir; bu aşamada zamanlayıcıya bağlanmaz ve listeler
+henüz arayüzde gösterilmez.
+
+**Salt okunur kuralı:** Blok veya liste okunurken modül hiçbir dosya, dizin,
+veritabanı ya da yapılandırma oluşturmamalı/değiştirmemeli; arka plan işi veya
+başka bir süreç başlatmamalıdır. Yalnızca önceden var olan verinin anlık
+görüntüsünü döndürmelidir.
+
 ## Veri ve ağ
 
 Command Center’ın hesap, telemetri veya analitik yoktur. Kendi çalışma verisi
@@ -37,7 +100,8 @@ yerleşim, tema), `~/.cache` (indirilen katalog) ve `~/.local/share` (özel mod�
 kurulumları). XDG değişkenleri bu varsayılanları değiştirir. Modül kendi
 verisini kendi seçtiği yerde tutar. Todo kullanıcı veri dizinini kullanır.
 
-Ağ isteği yalnızca katalog açıldığında veya modül kurulduğunda yapılır:
+Ağ isteği yalnızca katalog açıldığında, modül kurulduğunda veya bir güncelleme
+oluşturulup indirildiğinde yapılır:
 
 - `command-center catalog` ve modül kataloğunu açmak (`m` ile ya da hiç modül
   kurulu değilse kendiliğinden), kataloğu ve imzasını raw.githubusercontent.com adresinden ister. İndirilen katalog yalnızca
@@ -50,6 +114,9 @@ Ağ isteği yalnızca katalog açıldığında veya modül kurulduğunda yapıl�
   veya pipx katalogdaki kaynaktan getirir. Python paneli kurulumu başarısız
   olursa çıktı, ortama uygun komutu elle yeniden çalıştırmak için ayrıca gösterir.
   Komutu terminalde çalıştırdıktan sonra panelin bulunması için panoyu yeniden aç.
+- `command-center update` onaydan sonra sabitlenmiş sürümü oluşturur veya indirir.
+  Python wheel oluşturma işlemi derleme gereksinimlerini indirebilir. Komut
+  modülü güncellemesi doğrulanmış sürüm arşivini indirir.
 - En az bir modül kuruluyken Dashboard’u açmak, `list`, `remove` ve `doctor`
   katalog isteği yapmaz.
 

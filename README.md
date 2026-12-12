@@ -30,12 +30,37 @@ input or output and `command-center --plain` select the static snapshot.
 | r / R | Refresh the focused panel / all panels |
 | [ / ] | Move the focused panel earlier / later |
 | Enter | Open the focused panel's optional program, or submit a question in the input |
-| l / t | Cycle the layout / built-in theme |
+| l / t | Cycle the layout / six fixed color themes |
 | m | Open the module catalog; Enter previews installation, x previews removal |
 | y | Confirm the displayed package operation |
 | Esc | Dismiss the modal or discard a pending model answer |
 | ? | Show keyboard help |
 | q / Ctrl+C | Quit (q outside text input); confirm if a package process is active |
+
+## Themes
+
+The dashboard has six fixed, single-hue palettes. Modules do not choose colors;
+the active dashboard theme supplies every module panel's foreground and borders.
+
+| Label | ID |
+| --- | --- |
+| Sarı | `sari` |
+| Mavi | `mavi` |
+| Kırmızı | `kirmizi` |
+| Yeşil | `yesil` |
+| Mor | `mor` |
+| Gri | `gri` |
+
+Set `theme = "sari"` (or another ID from the table) in
+`~/.config/command-center/config.toml`. The default is `sari`. A valid
+`state.json` theme selection takes precedence over the config value; unknown
+IDs, including former Textual built-in names, silently fall back to `sari`.
+Press `t` to cycle through the six presets.
+
+Truecolor terminals use the palette's exact hex colors. Other color modes use
+the supplied xterm-256 fallback indices (all in the 16–255 range). Those
+fallback backgrounds use neutral near-black grays from the xterm grayscale
+ramp; the truecolor backgrounds are similarly very dark and restrained.
 
 Two-column layout activates at 100 terminal columns. Narrower terminals keep
 the saved preference and display one column. Panel borders show the last
@@ -79,6 +104,24 @@ Return a plain dictionary with a non-empty string title and a list of text
 lines. An optional `open` argument list enables an explicit terminal action. Plugins can use this contract without importing the core. A load, call,
 or validation failure displays a panel error on the first load. Later failures retain the last successful data and mark it stale.
 
+A module may expose a separate list provider under the command_center.lists
+entry-point group. Its entry-point name must match the same module's
+command_center.panels name:
+
+    [project.entry-points."command_center.lists"]
+    example = "example_plugin:items"
+
+    def items():
+        return {"rows": [{"text": "Buy milk", "value": "2", "done": False}]}
+
+A list is a dictionary with a rows array. Each row requires non-empty text;
+optional value is a short right-hand value and optional done is a boolean
+completion marker. Empty lists are valid. Text is cleaned; at most 500 rows are
+accepted, with text limited to 300 characters and value to 40. When output is
+clipped, the final row is the truncation notice. A malformed row rejects the
+whole list. This stage adds the data contract and discovery only; the dashboard
+does not render or read lists yet.
+
 ## Configuration
 
 Create `$XDG_CONFIG_HOME/command-center/config.toml` (default
@@ -94,7 +137,7 @@ panels = ["example", "another"]
 | catalog_refresh | Boolean, defaults to true; false disables catalog requests |
 | refresh_seconds | Automatic panel refresh interval. Missing or zero disables it; other integers clamp to 30–3600 seconds. Modals pause refreshes and active loads are skipped. |
 | layout | single (default) or two-column |
-| theme | Built-in Textual theme name; unknown names fall back to the built-in default |
+| theme | One of `sari`, `mavi`, `kirmizi`, `yesil`, `mor`, or `gri`; defaults to `sari` |
 | llm | Preferred installed provider ID |
 | command_panel | Array of local command definitions (see below) |
 
@@ -165,6 +208,13 @@ the entry point. See the catalog example above.
 **Contract stability.** Changes are additive. The core reads `title`, `lines` and optional `open`
 and ignores extra keys. It displays at most 100 lines of 300 characters each,
 reserving the final line for a truncation notice whenever content is clipped.
+Both block and list outputs may include an integer refresh_seconds hint. The
+core clamps valid hints to 5–3600 seconds and ignores values of other types.
+This is a non-binding suggestion only; this stage does not connect it to a timer.
+
+**Read-only rule.** Reading a block or list must not create or modify any file,
+directory, database or configuration, and must not start background services
+or other work. Providers return snapshots of already-existing state.
 
 ## Non-Python modules
 
@@ -184,7 +234,7 @@ open = ["todo"]
 The dashboard runs the argument list directly from the home directory, with
 stdin closed. Return one UTF-8 JSON document on stdout, for example
 `{"title":"Yapılacaklar","lines":["Görev yok."],"open":["todo"]}`.
-The stdout limit is 64 KiB. The optional integer `timeout` defaults to 10 seconds and accepts 1–30. Each panel loads
+The stdout limit is 64 KiB. The optional integer `timeout` defaults to 10 seconds and accepts 1–30. An optional `list` argv declares a separate list command; it follows the same validation and executable rule as `panel` and `open`. Format-1 `--describe` output may also include a `list` argv. The list command returns the same rows object. Older descriptors and `modules.d` records without `list` remain valid. Each panel loads
 independently. `check` reports errors and `doctor` lists configuration issues.
 The optional open command (explicit configuration takes precedence) runs only
 on Enter in the focused panel. The dashboard lends it the terminal and
@@ -200,7 +250,7 @@ directories: `~/.config` (configuration and `modules.d` registrations),
 installations under `packages`). The XDG variables override these defaults.
 A module keeps its own data where it chooses; Todo uses your user data directory.
 
-Network requests happen only when the catalog is opened or a module is installed:
+Network requests happen when the catalog is opened, a module is installed, or an update is built/downloaded:
 
 - `command-center catalog` and opening the module catalog (with `m`, or
   automatically when no module is installed) request the catalog and its
@@ -209,6 +259,9 @@ Network requests happen only when the catalog is opened or a module is installed
 - `command-center add <id>` downloads the module. Command modules come from
   pinned GitHub release tarballs and are checked against a SHA-256 digest.
   Python modules are fetched by pip or pipx from the catalog source.
+- `command-center update` builds or downloads the pinned revision after
+  confirmation. Python wheel builds may fetch build-system requirements;
+  command-module updates download a verified release archive.
 - Starting the dashboard with at least one module installed, `list`, `remove`
   and `doctor` make no catalog requests.
 

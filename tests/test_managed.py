@@ -55,7 +55,7 @@ def test_missing_runtime(module, monkeypatch):
 
 
 @pytest.mark.skipif(not shutil.which("npm"), reason="npm runtime")
-@pytest.mark.parametrize("failure", ["digest", "dependency", "npm", "descriptor", "interrupted", "other-prefix", None])
+@pytest.mark.parametrize("failure", ["digest", "dependency", "npm", "descriptor", "invalid-list-descriptor", "interrupted", "other-prefix", "list-descriptor", None])
 def test_transaction(module, monkeypatch, failure):
     manifest = {"name": "example-module", "version": "1.2.0", "bin": {"probe": "./cli.js"}}
     descriptor = dict(format=1, id="probe", version="1.2.0", kind="command", title="Probe",
@@ -64,6 +64,10 @@ def test_transaction(module, monkeypatch, failure):
         manifest["dependencies"] = {"example": "1"}
     if failure == "descriptor":
         descriptor["open"] = ["other"]
+    if failure == "invalid-list-descriptor":
+        descriptor["list"] = ["other", "list"]
+    if failure == "list-descriptor":
+        descriptor["list"] = ["probe", "list"]
     data = archive(manifest, descriptor)
     monkeypatch.setattr(managed, "download", lambda _: data)
     item = replace(module, id="probe", executable="probe", sha256=hashlib.sha256(data).hexdigest())
@@ -78,7 +82,7 @@ def test_transaction(module, monkeypatch, failure):
             return subprocess.CompletedProcess(argv, 1)
         return subprocess.run(argv, **kwargs)
 
-    if failure and failure != "other-prefix":
+    if failure and failure not in ("other-prefix", "list-descriptor"):
         with pytest.raises(KeyboardInterrupt if failure == "interrupted" else ValueError):
             managed.install(item, run)
         assert not managed.record("probe").exists()
@@ -87,6 +91,8 @@ def test_transaction(module, monkeypatch, failure):
     managed.install(item, run)
     entry = configured()[0]["probe"]
     assert Path(entry.argv[0]).is_absolute() and Path(entry.argv[0]).is_file()
+    if failure == "list-descriptor":
+        assert entry.list_argv[-1:] == ["list"]
     with pytest.raises(ValueError, match="zaten"):
         managed.install(item, run)
     leftover = managed.prefixes("probe") / "other-installation"
