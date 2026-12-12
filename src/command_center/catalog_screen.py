@@ -77,8 +77,10 @@ class CatalogScreen(ModalScreen):
             options.highlighted = options.get_option_index(selected)
         elif options.option_count:
             options.highlighted = 0
-        self.query_one("#source", Static).update(Text("\n".join(
-            catalog_store.footer(self.catalog, self.result.status, self.result.http_code))))
+        # The first footer line names the source; every further line is a problem note.
+        lines = list(catalog_store.footer(self.catalog, self.result.status, self.result.http_code))
+        lines[1:] = ["! " + line for line in lines[1:]]
+        self.query_one("#source", Static).update(Text("\n".join(lines)))
 
     @background
     def refresh_catalog(self):
