@@ -57,14 +57,24 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
   - Türkçe: `!! Pencere Boyutu Çok Küçük !!`
   - İngilizce: `!! Window Size Too Small !!`
 - Pencere büyüdüğünde işlevler kaldığı yerden devam eder.
-- Sütunlar ve modüller arasındaki oranlar pencere küçülünce aynı oranda kalır.
+- Sütunlar ve modüller arasındaki oranlar pencere küçülince aynı oranda kalır.
 
 ## 7. Hata ve içerik gösterimi
 
-- Uygulama hataları ortada bir popup olarak gösterilir.
+- Uygulama hataları ortada bir popup olarak gösterilir. Popup Enter ya da Esc ile kapanır. Örnek: bir modülün komutu açılamadı.
 - Modül hataları modülün kendi alanında gösterilir.
+- **Her hata ve uyarı `!` ile başlar**, anlamı renge dayanmaz. Küçük pencere uyarısı `!!` ile başlar.
+- Panel durumları (Stage 4):
+  - *yükleniyor:* `yükleniyor…`
+  - *normal:* başlık ve satırlar
+  - *boş:* modül satır vermediyse `Gösterilecek bir şey yok.` (hata değildir, `!` almaz)
+  - *ulaşılamıyor:* modül yüklenemedi ya da hata verdi → `! Bu modüle ulaşılamadı`
+  - *yanıt vermiyor:* ilk yüklemede 10 saniyeyi aşarsa → `! Modül yanıt vermiyor…`
+  - *eski veri:* yenileme başarısız ama önceki başarılı veri var → eski satırlar kalır, alt başlıkta `eski veri · SS:DD`
+- Katalog çevrimdışıysa önbellekteki (ya da çatıyla gelen) liste gösterilir; altında `Kaynak:` satırı ve `!` ile başlayan kısa bir not çıkar.
 - Blok gövdesi, mevcut çalışma şekliyle aynı kalır: başlık ve düz metin satırları. Uyarı rengi ya da rol işaretleme yoktur.
-- Bir liste alandan taşarsa o alan aşağı ok tuşu ile kaydırılır.
+- Bir liste alandan taşırsa o alan aşağı ok tuşu ile kaydırılır; taşan alanın alt başlığında `↓ devamı var` görünür.
+- Sabit metinler Türkçe ve İngilizce tutulur (`messages.py`). Dil, kullanıcı durum dosyasındaki `language` değerinden (`tr` / `en`) okunur, varsayılan Türkçe'dir. Dil seçimi ekranı Stage 5'te gelir.
 
 ## 8. Kalıcılık
 
@@ -88,7 +98,7 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
 
 - Düzen ve tutturma ayarları her değişiklikte mi, yoksa çıkışta mı kaydedilsin?
 - Yan sütunlarda modül taşıma tuşları (henüz belirlenmedi).
-- Ok tuşlarının davranışı: ← → bölgeler arası geçiş, ↑ ↓ odaklı bölge içinde kaydırma (karar verildi, Stage 3 PR'ında dokümana işlenecek).
+- Ok tuşları (karar verildi, Stage 3'te uygulandı): ← → bölgeler arası geçiş, ↑ ↓ odaklı bölge içinde kaydırma.
 - Sürükleme ile ayırıcıyı tutarken fare hareketinin çözünürlüğü (hücre bazlı mı, piksel bazlı mı?). Terminal fare desteği piksel değil hücre bazlı olduğu için hücre bazlı varsayılmıştır.
 
 ## 11. Test
