@@ -20,7 +20,10 @@ SIGNATURE_LINE = re.compile(rb"cc-sig-1 ([0-9a-f]{16}) ([A-Za-z0-9+/]{86}==)\n?"
 # spare key here so a lost or leaked key can be rotated with a normal update.
 # While this is empty every downloaded catalog is rejected and the list that
 # ships with the app is used; see tools/catalog_sign.py for how to fill it.
-TRUSTED_KEYS: tuple[str, ...] = ()
+TRUSTED_KEYS: tuple[str, ...] = (
+    "add8c27631138bfb8e6a0733c873b03280fd2870d1bfe0b41c08c8399648bfd7",
+    "dc740ce126fcb4eeca9a14216c3258ac3cd76de1127435e85b3175342380a639",
+)
 
 
 def key_id(public_key: bytes) -> str:
