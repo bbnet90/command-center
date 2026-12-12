@@ -7,7 +7,7 @@ import shutil
 import sys
 import tomllib
 
-from . import catalog_store, llm
+from . import catalog_store, llm, signing
 from .config import refresh_enabled
 from .installer import Environment
 from .paths import cache_dir, config_dir, state_dir
@@ -74,6 +74,7 @@ def report(entries):
     for source in catalog_store.footer(catalog):
         print(source)
     row("catalog_refresh", str(refresh_enabled()).lower())
+    row("Güvenilen imza anahtarı", len(signing.TRUSTED_KEYS))
     row("Paneller", len(entries))
     for name, entry in sorted(entries.items()):
         result = inspect_panel(entry)

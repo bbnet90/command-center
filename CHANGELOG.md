@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Verify downloaded catalogs with an Ed25519 signature, a sequence number (no rollback) and an expiry date. Add `tools/catalog_sign.py` for the maintainer and a `cryptography` dependency.
+
 - Add six fixed dashboard color themes with WCAG-checked truecolor and xterm-256 palettes.
 
 - Add an optional read-only list output contract for Python and command modules, plus non-binding refresh hints.

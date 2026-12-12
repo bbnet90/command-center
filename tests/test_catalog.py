@@ -8,11 +8,16 @@ from urllib.error import URLError
 
 import pytest
 
-from command_center import catalog_store as store, state
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from command_center import catalog_store as store, signing, state
 from command_center.catalog import MAX_BYTES, parse
 from command_center.paths import cache_dir, config_dir, state_dir
 
-HEADER = b"format = 1\n"
+KEY = Ed25519PrivateKey.generate()
+PUBLIC = KEY.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+HEADER = b"format = 1\nsequence = 5\nexpires = 2999-01-01\n"
 ROW = b'''[[module]]
 id = "alpha"
 title = "Alpha"
@@ -26,6 +31,21 @@ DATA = HEADER + ROW
 def save(path, data):
     path.parent.mkdir(exist_ok=True, parents=True)
     path.write_bytes(data)
+
+
+def sign(data, key=KEY):
+    public = key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    return signing.signature_line(public, key.sign(data))
+
+
+def save_cache(data):
+    save(cache_dir() / "catalog.toml", data)
+    save(cache_dir() / "catalog.toml.sig", sign(data))
+
+
+@pytest.fixture(autouse=True)
+def trusted_key(monkeypatch):
+    monkeypatch.setattr(signing, "TRUSTED_KEYS", (PUBLIC.hex(),))
 
 
 def test_parser():
@@ -77,7 +97,7 @@ def test_layers():
         if module.kind == "panel" and module.source.startswith("git+"):
             assert re.fullmatch(r"[0-9a-fA-F]{40}", module.ref or ""), module.id
     cache = cache_dir() / "catalog.toml"
-    save(cache, DATA)
+    save_cache(DATA)
     os.utime(cache, (10, 10))
     result = store.load_catalog(clock=lambda: 10 + 2*86400)
     assert result.age_days == 2 and result.modules["alpha"].origin == "remote"
@@ -91,6 +111,34 @@ def test_layers():
     assert store.load_catalog().modules["alpha"].origin == "remote"
     save(cache, b"bad")
     assert store.load_catalog().modules == bundled
+
+
+class Response(io.BytesIO):
+    def __init__(self, data, url):
+        super().__init__(data)
+        self.url = url
+
+    def geturl(self):
+        return self.url
+
+    def read(self, size):
+        assert size in (MAX_BYTES + 1, signing.SIGNATURE_MAX_BYTES + 1)
+        return super().read(size)
+
+
+def serve(monkeypatch, data, signature=None, url="https://host/a"):
+    files = {store.CATALOG_URL: data,
+             store.SIGNATURE_URL: sign(data) if signature is None and isinstance(data, bytes) else signature}
+
+    def fetch(address, *, timeout):
+        assert timeout == 5
+        item = data if isinstance(data, Exception) else files[address]
+        if isinstance(item, Exception):
+            raise item
+        return Response(item, url)
+
+    monkeypatch.setattr(request, "urlopen", fetch)
+    return request.urlopen
 
 
 @pytest.mark.parametrize(("payload", "url", "status"), [
@@ -109,25 +157,12 @@ def test_layers():
 def test_refresh(monkeypatch, payload, url, status):
     cache = cache_dir() / "catalog.toml"
     original = DATA.replace(b"Alpha.Project", b"Previous.Project")
-    save(cache, original)
-
-    class Response(io.BytesIO):
-        def geturl(self):
-            return url
-
-        def read(self, size):
-            assert size == MAX_BYTES + 1
-            return super().read(size)
-
-    def fetch(address, *, timeout):
-        assert address == store.CATALOG_URL and timeout == 5
-        if isinstance(payload, Exception):
-            raise payload
-        return Response(payload)
-
-    monkeypatch.setattr(request, "urlopen", fetch)
-    assert store.refresh(request.urlopen) == status
+    save_cache(original)
+    assert store.refresh(serve(monkeypatch, payload, url=url)) == status
     assert cache.read_bytes() == (payload if status == store.Status.UPDATED else original)
+    if status == store.Status.UPDATED:
+        assert (cache_dir() / "catalog.toml.sig").read_bytes() == sign(payload)
+        assert store.load_catalog().modules["alpha"].origin == "remote"
 
 
 def test_disabled(monkeypatch):
