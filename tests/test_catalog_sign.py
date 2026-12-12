@@ -76,9 +76,13 @@ def test_sign_sets_sequence_and_expiry_and_verifies(keyfile, tmp_path, monkeypat
 def test_signed_output_is_accepted_by_the_app(keyfile, tmp_path, monkeypatch):
     catalog = tmp_path / "catalog.toml"
     snapshot = tmp_path / "snapshot.toml"
-    catalog.write_text("format = 1\n\n" + ROW)
+    # Seed a sequence far above any realistic bundled floor: refresh() rejects a
+    # catalog below the sequence shipped in the installed package
+    # (catalog_store._bundled_sequence), which this test must not depend on.
+    catalog.write_text("format = 1\nsequence = 1000000\n\n" + ROW)
     run(monkeypatch, "sign", catalog, keyfile, "--bundle", snapshot)
     assert snapshot.read_bytes() == catalog.read_bytes()
+    assert metadata(catalog.read_bytes())[0] == 1000001
     files = {store.CATALOG_URL: catalog.read_bytes(), store.SIGNATURE_URL: (tmp_path / "catalog.toml.sig").read_bytes()}
 
     def fetch(address, *, timeout):
