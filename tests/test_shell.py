@@ -13,7 +13,7 @@ from command_center.cli import main
 from command_center.installer import Environment
 from command_center.paths import config_dir, state_dir
 from command_center.rendering import PANEL_WIDTH, render
-from command_center.shell import Dashboard, KeyHelp, Section, SideBlock
+from command_center.shell import Dashboard, ErrorPopup, KeyHelp, Section, SideBlock
 
 
 def entry(name, function):
@@ -55,9 +55,9 @@ def test_parallel_and_clipping(monkeypatch, capsys):
             try:
                 a, b, c = app.sections
                 await until(lambda: b.data and c.data)
-                assert a.rows == ["yükleniyor…"] and c.rows == ["Bu modüle ulaşılamadı"]
+                assert a.rows == ["yükleniyor…"] and c.rows == ["! Bu modüle ulaşılamadı"]
                 a.slow(a.generation)
-                assert a.rows == ["yanıt vermiyor…"]
+                assert a.rows == ["! Modül yanıt vermiyor…"]
                 await pilot.pause()
                 text = b.query_one(Static).content
                 assert len(text.plain.splitlines()) == 100
@@ -486,4 +486,130 @@ def test_auto_refresh_ticks(monkeypatch):
                 assert b.generation == 3
             finally:
                 gate.set()
+    asyncio.run(exercise())
+
+
+def test_panel_states_empty_and_unreachable(monkeypatch):
+    setup(monkeypatch, [entry("e", lambda: {"title": "Boş", "lines": []}),
+                        entry("x", lambda: 1 / 0)])
+
+    async def exercise():
+        app = Dashboard()
+        async with app.run_test():
+            empty, broken = app.sections
+            await until(lambda: empty.data and broken.data)
+            assert empty.rows == ["Gösterilecek bir şey yok."] and not empty.rows[0].startswith("!")
+            assert broken.rows == ["! Bu modüle ulaşılamadı"]
+            assert broken.border_subtitle == ""
+    asyncio.run(exercise())
+
+
+def test_slow_module_message_starts_with_bang(monkeypatch):
+    gate = Event()
+
+    def slow():
+        gate.wait(5)
+        return {"title": "A", "lines": ["x"]}
+
+    setup(monkeypatch, [entry("a", slow)])
+
+    async def exercise():
+        app = Dashboard()
+        async with app.run_test():
+            section = app.sections[0]
+            try:
+                section.slow(section.generation)
+                assert section.rows[0].startswith("!")
+            finally:
+                gate.set()
+            await until(lambda: section.caption == "A")
+    asyncio.run(exercise())
+
+
+def test_overflowing_list_shows_scroll_hint(monkeypatch):
+    setup(monkeypatch, [entry("a", lambda: {"title": "A", "lines": ["satır"] * 50}),
+                        entry("b", lambda: {"title": "B", "lines": ["tek"]})])
+
+    async def exercise():
+        app = Dashboard()
+        async with app.run_test() as p:
+            long, short = app.sections
+            await until(lambda: long.data and short.data)
+            await until(lambda: long.max_scroll_y > 0)
+            long.redraw()
+            assert "↓ devamı var" in long.border_subtitle
+            assert "↓" not in short.border_subtitle
+    asyncio.run(exercise())
+
+
+def test_open_failure_shows_popup_closed_by_enter_or_escape(monkeypatch):
+    from contextlib import nullcontext
+
+    setup(monkeypatch, [entry("a", lambda: {"title": "A", "lines": ["x"], "open": ["yok-komut"]})])
+
+    async def failing(argv):
+        raise FileNotFoundError
+
+    async def exercise():
+        app = Dashboard(open_runner=failing)
+        monkeypatch.setattr(app, "suspend", nullcontext)
+        async with app.run_test() as p:
+            section = app.sections[0]
+            await until(lambda: section.data)
+            section.focus()
+            for key in ("enter", "escape"):
+                await p.press("enter")
+                await until(lambda: isinstance(app.screen, ErrorPopup))
+                assert app.screen.message == "! Komut bulunamadı: yok-komut"
+                await p.press(key)
+                await until(lambda: app.screen is app.base_screen)
+    asyncio.run(exercise())
+
+
+def test_error_popup_keeps_existing_bang():
+    assert ErrorPopup("! zaten işaretli").message == "! zaten işaretli"
+    assert ErrorPopup("\x1b[31mkırmızı").message == "! [31mkırmızı"
+
+
+def test_too_small_message_follows_language(monkeypatch):
+    setup(monkeypatch, [panel("a")])
+    state_dir().mkdir(parents=True)
+    state.save(language="en")
+
+    async def exercise():
+        app = Dashboard()
+        async with app.run_test(size=(80, 23)):
+            assert app.base_screen.has_class("too-small")
+            assert app.query_one("#too-small", Static).content == "!! Window Size Too Small !!"
+    asyncio.run(exercise())
+
+
+def test_unknown_language_falls_back_to_turkish(monkeypatch):
+    setup(monkeypatch, [panel("a")])
+    state_dir().mkdir(parents=True)
+    state.save(language="de")
+
+    async def exercise():
+        app = Dashboard()
+        async with app.run_test(size=(80, 23)):
+            assert app.query_one("#too-small", Static).content == "!! Pencere Boyutu Çok Küçük !!"
+    asyncio.run(exercise())
+
+
+def test_catalog_offline_note_starts_with_bang(monkeypatch):
+    setup(monkeypatch, [panel("a")])
+    monkeypatch.setattr(catalog_store, "refresh_result",
+                        lambda: catalog_store.RefreshResult(catalog_store.Status.OFFLINE))
+
+    async def exercise():
+        app = Dashboard()
+        async with app.run_test() as p:
+            await p.press("m")
+            await until(lambda: isinstance(app.screen, CatalogScreen))
+            modal = app.screen
+            await until(lambda: modal.result.status == catalog_store.Status.OFFLINE)
+            lines = modal.query_one("#source", Static).content.plain.splitlines()
+            assert lines[0].startswith("Kaynak:")
+            assert "! Çevrimdışı: yenilenemedi" in lines
+            await p.press("escape")
     asyncio.run(exercise())
