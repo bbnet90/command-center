@@ -57,7 +57,7 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
   - Türkçe: `!! Pencere Boyutu Çok Küçük !!`
   - İngilizce: `!! Window Size Too Small !!`
 - Pencere büyüdüğünde işlevler kaldığı yerden devam eder.
-- Sütunlar ve modüller arasındaki oranlar pencere küçülince aynı oranda kalır.
+- Sütunlar ve modüller arasındaki oranlar pencere küçülünce aynı oranda kalır.
 
 ## 7. Hata ve içerik gösterimi
 
@@ -73,7 +73,7 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
   - *eski veri:* yenileme başarısız ama önceki başarılı veri var → eski satırlar kalır, alt başlıkta `eski veri · SS:DD`
 - Katalog çevrimdışıysa önbellekteki (ya da çatıyla gelen) liste gösterilir; altında `Kaynak:` satırı ve `!` ile başlayan kısa bir not çıkar.
 - Blok gövdesi, mevcut çalışma şekliyle aynı kalır: başlık ve düz metin satırları. Uyarı rengi ya da rol işaretleme yoktur.
-- Bir liste alandan taşırsa o alan aşağı ok tuşu ile kaydırılır; taşan alanın alt başlığında `↓ devamı var` görünür.
+- Bir liste alandan taşarsa o alan aşağı ok tuşu ile kaydırılır; taşan alanın alt başlığında `↓ devamı var` görünür.
 - Sabit metinler Türkçe ve İngilizce tutulur (`messages.py`). Dil, kullanıcı durum dosyasındaki `language` değerinden (`tr` / `en`) okunur, varsayılan Türkçe'dir. Dil seçimi ekranı Stage 5'te gelir.
 
 ## 8. Kalıcılık
