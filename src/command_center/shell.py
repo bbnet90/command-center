@@ -17,7 +17,7 @@ from textual.message import Message
 from textual.screen import ModalScreen
 from textual.widgets import Static
 
-from . import state
+from . import messages, state
 from .command_panels import CommandLookupError, Processes, resolve_command
 from .config import read_order, refresh_interval, settings
 from .package_process import PackageProcess
@@ -30,7 +30,7 @@ from . import themes
 HINTS = "Tab odak · ←→ bölge · ↑↓ kaydır · wasd boyut · r yenile · [ ] taşı · t tema · m modüller · q çık"
 MIN_HEIGHT = 24
 MIN_WIDTH = 60
-TOO_SMALL = "!! Pencere Boyutu Çok Küçük !!"
+TOO_SMALL = messages.TEXT["tr"]["too_small"]
 
 
 class KeyHelp(ModalScreen):
@@ -50,6 +50,20 @@ class KeyHelp(ModalScreen):
             "m · Katalog: Enter kur, x kaldır, y onayla\n"
             "? · Yardım   q / Ctrl+C · Çık"
         ))
+
+
+class ErrorPopup(ModalScreen):
+    """App-level error: a centered popup that closes with Enter or Esc."""
+
+    BINDINGS = [("enter,escape", "dismiss", "Kapat"), ("q", "app.quit", "Çık")]
+
+    def __init__(self, message):
+        super().__init__()
+        message = clean(message).strip()
+        self.message = message if message.startswith("!") else "! " + message
+
+    def compose(self):
+        yield Static(Text(self.message + "\n\n" + messages.text("popup_close")))
 
 
 def greeting(hour):
@@ -84,12 +98,20 @@ class Section(VerticalScroll):
         self.panel_loading = False
         self.unresponsive = False
         self.last_success = None
+        self.note = ""
 
     def compose(self):
         yield Static(Text(self.rows[0]), markup=False)
 
+    def subtitle(self):
+        parts = [self.note] if self.note else []
+        if self.max_scroll_y > 0:
+            parts.append(messages.text("more_below"))
+        return " · ".join(parts)
+
     def redraw(self):
         self.border_title = Text(("❯ " if self.app.focused is self else "") + self.caption)
+        self.border_subtitle = self.subtitle()
         if self.is_mounted:
             self.app.update_hints()
             self.query_one(Static).update(clipped(self.rows, self.scrollable_content_region.width))
@@ -109,7 +131,7 @@ class Section(VerticalScroll):
         if self.generation == token and self.panel_loading:
             self.unresponsive = True
             if self.last_success is None:
-                self.rows = ["yanıt vermiyor…"]
+                self.rows = [messages.text("not_responding")]
             self.app.clock()
             self.redraw()
 
@@ -126,16 +148,17 @@ class Section(VerticalScroll):
             self.unresponsive = data is None
             if data is not None:
                 self.last_success = datetime.now().strftime("%H:%M")
-                self.border_subtitle = f"güncellendi {self.last_success}"
+                self.note = f"güncellendi {self.last_success}"
             elif self.last_success:
-                self.border_subtitle = f"eski veri · {self.last_success}"
+                self.note = f"eski veri · {self.last_success}"
                 data = self.data
             else:
-                data = {"title": self.key, "lines": ["Bu modüle ulaşılamadı"]}
+                self.note = ""
+                data = {"title": self.key, "lines": [messages.text("unreachable")]}
             self.set_class(self.unresponsive and bool(self.last_success), "stale")
             self.data = data
             self.caption = clean(data["title"])
-            self.rows = data["lines"]
+            self.rows = data["lines"] or [messages.text("empty")]
             self.app.clock()
             self.redraw()
 
@@ -155,13 +178,13 @@ class Section(VerticalScroll):
                 except CommandLookupError as exc:
                     notice = str(exc)
                 except FileNotFoundError:
-                    notice = "Komut bulunamadı: " + clean(argv[0])
+                    notice = messages.text("open_missing", name=clean(argv[0]))
                 except (OSError, ValueError, RuntimeError):
-                    notice = "Komut açılamadı."
+                    notice = messages.text("open_failed")
         except SuspendNotSupported:
-            notice = "Bu terminalde komut açılamıyor."
+            notice = messages.text("open_unsupported")
         if notice:
-            self.app.notify(notice, markup=False)
+            self.app.show_error(notice)
         if self.is_mounted and not self.app.shutdown_started:
             self.reload()
 
@@ -211,8 +234,9 @@ class Dashboard(App):
     Section { border: round $secondary; height: auto; min-height: 3; max-height: 12; padding: 0 1; }
     Section.stale { border-subtitle-color: $warning; }
     Section:focus { border: round $accent; }
-    KeyHelp { align: center middle; background: $background 85%; }
+    KeyHelp, ErrorPopup { align: center middle; background: $background 85%; }
     KeyHelp Static { width: auto; max-width: 100%; height: auto; border: round $accent; }
+    ErrorPopup Static { width: auto; min-width: 30; max-width: 80%; height: auto; border: round $accent; padding: 0 2; }
     #hints { height: 1; width: 100%; border-top: none; background: $boost; }
     #too-small { display: none; width: 100%; height: 100%; content-align: center middle; text-style: bold; }
     Screen.too-small #topbar, Screen.too-small #main, Screen.too-small #hints { display: none; }
@@ -323,7 +347,7 @@ class Dashboard(App):
             with Vertical(id="right"):
                 yield SideBlock("Şimdi çalıyor", "Henüz bağlı değil.")
                 yield SideBlock("Yapay zeka", "henüz yapay zeka desteği eklenmedi")
-        yield Static(TOO_SMALL, id="too-small")
+        yield Static(messages.text("too_small"), id="too-small")
         yield Static(Text(HINTS, no_wrap=True), id="hints")
 
     def on_resize(self, event):
@@ -390,6 +414,11 @@ class Dashboard(App):
         if isinstance(self.focused, SideBlock):
             self.focused.resize_by(rows, columns)
             self.update_hints()
+
+    def show_error(self, message):
+        """App-level errors are shown as a centered popup (Enter/Esc closes it)."""
+        if not self.shutdown_started:
+            self.push_screen(ErrorPopup(message))
 
     def action_help(self):
         if self.screen is self.base_screen:
