@@ -26,6 +26,13 @@ TEXT = {
         "prefs_language": "Dil",
         "prefs_quit": "Çık",
         "prefs_help": "↑↓ seç · ←→ değiştir · Enter · Esc kapat",
+        "prefs_layout": "Yerleşim",
+        "layout_title": "Modül yerleşimi",
+        "layout_help": "↑↓ modül · ←→ sütun · Esc geri",
+        "layout_empty": "Henüz kurulu modül yok.",
+        "col_left": "Sol",
+        "col_middle": "Orta",
+        "col_right": "Sağ",
     },
     "en": {
         "too_small": "!! Window Size Too Small !!",
@@ -42,6 +49,13 @@ TEXT = {
         "prefs_language": "Language",
         "prefs_quit": "Quit",
         "prefs_help": "↑↓ select · ←→ change · Enter · Esc close",
+        "prefs_layout": "Layout",
+        "layout_title": "Module placement",
+        "layout_help": "↑↓ module · ←→ column · Esc back",
+        "layout_empty": "No modules installed yet.",
+        "col_left": "Left",
+        "col_middle": "Middle",
+        "col_right": "Right",
     },
 }
 
