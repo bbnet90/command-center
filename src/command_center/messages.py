@@ -1,8 +1,8 @@
 """Fixed user-facing texts of the dashboard, in Turkish (default) and English.
 
 Every error or warning starts with "!" so it never depends on color alone.
-The language is read from the saved preferences ("language": "tr" | "en");
-the preferences screen that sets it arrives in a later stage.
+The language is read from the saved preferences ("language": "tr" | "en")
+and is changed in the preferences window (key `o`).
 """
 
 from . import state

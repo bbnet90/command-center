@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a centered preferences window (`o`): theme, language (Turkish/English for fixed texts) and quit. Arrow keys stay inside the window while it is open.
+
 - Dashboard panel states and errors: every error starts with `!`, empty panels say so, app-level errors open in a centered popup (Enter/Esc), overflowing panels show a scroll hint, the catalog offline note is marked, and the too-small warning is available in Turkish and English (`language` preference).
 
 - Verify downloaded catalogs with an Ed25519 signature, a sequence number (no rollback) and an expiry date. Add `tools/catalog_sign.py` for the maintainer and a `cryptography` dependency.
