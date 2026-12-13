@@ -21,8 +21,8 @@ from . import messages, state
 from .command_panels import CommandLookupError, Processes, resolve_command
 from .config import read_order, refresh_interval, settings
 from .package_process import PackageProcess
-from .plugins import discover, inspect_panel
-from .rendering import clipped
+from .plugins import discover, inspect_list, inspect_panel, list_entry
+from .rendering import clipped, list_lines
 from .text import clean
 from . import themes
 
@@ -201,10 +201,11 @@ class Section(VerticalScroll):
     BINDINGS = [("enter", "open_panel", "Aç")]
 
     class Loaded(Message):
-        def __init__(self, generation, data):
+        def __init__(self, generation, data, items=None):
             super().__init__()
             self.generation = generation
             self.data = data
+            self.items = items
 
     def __init__(self, key, entry, column="middle"):
         super().__init__()
@@ -221,6 +222,7 @@ class Section(VerticalScroll):
         self.unresponsive = False
         self.last_success = None
         self.note = ""
+        self.items = None
 
     def compose(self):
         yield Static(Text(self.rows[0]), markup=False)
@@ -236,7 +238,9 @@ class Section(VerticalScroll):
         self.border_subtitle = self.subtitle()
         if self.is_mounted:
             self.app.update_hints()
-            self.query_one(Static).update(clipped(self.rows, self.scrollable_content_region.width))
+            width = self.scrollable_content_region.width
+            lines = list_lines(self.items, width) if self.items else self.rows
+            self.query_one(Static).update(clipped(lines, width))
 
     def reload(self):
         self.generation += 1
@@ -260,10 +264,20 @@ class Section(VerticalScroll):
     @background
     def fetch(self, token):
         data = inspect_panel(self.entry).panel
-        self.post_message(self.Loaded(token, data))
+        items = None
+        if data is not None:
+            # A list that cannot be found or read falls back to the block lines; the
+            # panel must always report back, so nothing here may raise.
+            try:
+                provider = list_entry(self.key, self.entry)
+                if provider is not None:
+                    items = (inspect_list(provider).data or {}).get("rows")
+            except Exception:
+                items = None
+        self.post_message(self.Loaded(token, data, items))
 
     def on_section_loaded(self, event):
-        token, data = event.generation, event.data
+        token, data, items = event.generation, event.data, event.items
         self.in_flight -= 1
         if self.is_mounted and token == self.generation:
             self.panel_loading = False
@@ -279,8 +293,12 @@ class Section(VerticalScroll):
                 data = {"title": self.key, "lines": [messages.text("unreachable")]}
             self.set_class(self.unresponsive and bool(self.last_success), "stale")
             self.data = data
+            if event.data is not None:
+                self.items = items
             self.caption = clean(data["title"])
             self.rows = data["lines"] or [messages.text("empty")]
+            if self.items is not None and not self.items:
+                self.rows = [messages.text("empty")]
             self.app.clock()
             self.redraw()
 
