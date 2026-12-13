@@ -101,6 +101,14 @@ def list_providers(processes=None) -> list[str]:
     return sorted(names)
 
 
+def list_entry(name, entry):
+    """Return the list provider that belongs to a panel entry, or None."""
+    if isinstance(entry, CommandPanel):
+        return entry if entry.list_argv else None
+    group = _groups("command_center.lists").get(name)
+    return group[0] if group else None
+
+
 def inspect_list(entry) -> ListResult:
     data = error = None
     start = perf_counter()
