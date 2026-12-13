@@ -30,6 +30,7 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
 ## 3. Modül yerleştirme
 
 - Modüller sol, sağ ve (açıksa) 4. sütun arasında taşınabilir.
+- **Taşıma Tercihler'den yapılır** (Enes kararı, Stage 6): `o` → Yerleşim. Modül seçilir, ←→ ile Sol / Orta / Sağ sütuna atanır. Ayrı bir taşıma tuşu yoktur. Bir sütunun içindeki sıra `[` ve `]` ile değişir. Yan sütundaki paneller sütun yüksekliğini eşit paylaşır, `w/a/s/d` ile boyutlandırılır (şimdilik kaydedilmez).
 - "Şimdi çalıyor" ve "yapay zeka" blokları da diğer modüller gibi taşınabilir. Sağdan sola ya da tersine geçebilirler.
 - Varsayılan düzen ilk açılışta şu şekildedir: sol sütunda todo, sağda şimdi çalıyor ve altında yapay zeka. Bu düzen sonradan tamamen değiştirilebilir.
 - **Yapay zeka bloğu bir modüldür.** Yapay zeka modülü kurulu değilse blok "henüz yapay zeka desteği eklenmedi" yazar. Kurulduğunda kendi içeriğini kendisi sağlar.
@@ -97,7 +98,8 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
 ## 10. Açık noktalar
 
 - Düzen ve tutturma ayarları her değişiklikte mi, yoksa çıkışta mı kaydedilsin?
-- Yan sütunlarda modül taşıma tuşları (henüz belirlenmedi).
+- Yan sütunlarda modül taşıma (karar verildi, Stage 6): ayrı tuş yok, Tercihler > Yerleşim ekranından yapılır.
+- Yan blok boyutlarının (`w/a/s/d`) kaydedilmesi: şimdilik yalnızca oturum boyunca geçerli; kaydetme anı kararıyla birlikte netleşecek.
 - Ok tuşları (karar verildi, Stage 3'te uygulandı): ← → bölgeler arası geçiş, ↑ ↓ odaklı bölge içinde kaydırma.
 - Sürükleme ile ayırıcıyı tutarken fare hareketinin çözünürlüğü (hücre bazlı mı, piksel bazlı mı?). Terminal fare desteği piksel değil hücre bazlı olduğu için hücre bazlı varsayılmıştır.
 

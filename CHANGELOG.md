@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add module placement in preferences (`o` → Layout): put each module in the left, middle or right column. Pinned panels share the column height and resize with `w/a/s/d`; `[` `]` reorder within a column.
+
 - Add a centered preferences window (`o`): theme, language (Turkish/English for fixed texts) and quit. Arrow keys stay inside the window while it is open.
 
 - Dashboard panel states and errors: every error starts with `!`, empty panels say so, app-level errors open in a centered popup (Enter/Esc), overflowing panels show a scroll hint, the catalog offline note is marked, and the too-small warning is available in Turkish and English (`language` preference).

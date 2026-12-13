@@ -30,6 +30,7 @@ from . import themes
 HINTS = "Tab odak · ←→ bölge · ↑↓ kaydır · wasd boyut · r yenile · [ ] taşı · t tema · o tercih · m modüller · q çık"
 MIN_HEIGHT = 24
 MIN_WIDTH = 60
+COLUMNS = ("left", "middle", "right")
 TOO_SMALL = messages.TEXT["tr"]["too_small"]
 
 
@@ -67,10 +68,69 @@ class ErrorPopup(ModalScreen):
         yield Static(Text(self.message + "\n\n" + messages.text("popup_close")))
 
 
-class PreferencesScreen(ModalScreen):
-    """Centered preferences window (key `o`): theme, language, quit."""
+def resize_block(widget, rows=0, columns=0):
+    # outer_size includes the border; size does not, and styles set the outer box.
+    if rows:
+        widget.styles.height = max(3, widget.outer_size.height + rows)
+    if columns and widget.parent is not None:
+        widget.parent.styles.width = max(12, widget.parent.outer_size.width + columns)
 
-    ROWS = ("theme", "language", "quit")
+
+class LayoutScreen(ModalScreen):
+    """Module placement (opened from preferences): put each module in the left, middle or right column."""
+
+    BINDINGS = [("escape,enter", "dismiss", "Geri"), ("q", "app.quit", "Çık"),
+                ("up", "move(-1)", "Yukarı"), ("down", "move(1)", "Aşağı"),
+                ("left", "shift(-1)", "Sola"), ("right", "shift(1)", "Sağa")]
+
+    def __init__(self):
+        super().__init__()
+        self.index = 0
+
+    def compose(self):
+        yield Static(id="layout")
+
+    def on_mount(self):
+        self.redraw()
+
+    def modules(self):
+        return [(section.key, section.column) for section in self.app.sections]
+
+    def redraw(self):
+        lines = [messages.text("layout_title"), ""]
+        modules = self.modules()
+        self.index = min(self.index, max(0, len(modules) - 1))
+        if not modules:
+            lines.append(messages.text("layout_empty"))
+        for position, (key, column) in enumerate(modules):
+            cells = "".join(f"[{messages.text('col_' + name)}]" if name == column
+                            else f" {messages.text('col_' + name)} " for name in COLUMNS)
+            lines.append(f"{'❯ ' if position == self.index else '  '}{clean(key)[:16]:<16} {cells}")
+        lines += ["", messages.text("layout_help")]
+        self.query_one("#layout", Static).update(Text("\n".join(lines)))
+
+    def action_move(self, delta):
+        modules = self.modules()
+        if modules:
+            self.index = (self.index + delta) % len(modules)
+            self.redraw()
+
+    async def action_shift(self, delta):
+        modules = self.modules()
+        if not modules:
+            return
+        key, column = modules[self.index]
+        target = min(max(COLUMNS.index(column) + delta, 0), len(COLUMNS) - 1)
+        if COLUMNS[target] != column:
+            state.save(placements={**self.app.placements(), key: COLUMNS[target]})
+            await self.app.rebuild_sections()
+        self.redraw()
+
+
+class PreferencesScreen(ModalScreen):
+    """Centered preferences window (key `o`): theme, language, module layout, quit."""
+
+    ROWS = ("theme", "language", "layout", "quit")
     BINDINGS = [("escape,o", "dismiss", "Kapat"), ("q", "app.quit", "Çık"),
                 ("up", "move(-1)", "Yukarı"), ("down", "move(1)", "Aşağı"),
                 ("left", "change(-1)", "Geri"), ("right", "change(1)", "İleri"),
@@ -91,6 +151,8 @@ class PreferencesScreen(ModalScreen):
             return messages.text("prefs_theme"), f"‹ {self.app.theme} ›"
         if row == "language":
             return messages.text("prefs_language"), f"‹ {messages.LANGUAGE_NAMES[messages.language()]} ›"
+        if row == "layout":
+            return messages.text("prefs_layout"), "›"
         return messages.text("prefs_quit"), ""
 
     def redraw(self):
@@ -114,9 +176,12 @@ class PreferencesScreen(ModalScreen):
         self.redraw()
 
     async def action_activate(self):
-        if self.ROWS[self.index] == "quit":
+        row = self.ROWS[self.index]
+        if row == "quit":
             self.dismiss()
             await self.app.action_quit()
+        elif row == "layout":
+            self.app.push_screen(LayoutScreen())
         else:
             self.action_change(1)
 
@@ -141,10 +206,12 @@ class Section(VerticalScroll):
             self.generation = generation
             self.data = data
 
-    def __init__(self, key, entry):
+    def __init__(self, key, entry, column="middle"):
         super().__init__()
         self.key = key
         self.entry = entry
+        self.column = column
+        self.set_class(column != "middle", "pinned")
         self.data = None
         self.caption = clean(key)
         self.rows = ["yükleniyor…"]
@@ -243,6 +310,9 @@ class Section(VerticalScroll):
         if self.is_mounted and not self.app.shutdown_started:
             self.reload()
 
+    def resize_by(self, rows=0, columns=0):
+        resize_block(self, rows, columns)
+
     on_resize = redraw
     on_focus = redraw
     on_blur = redraw
@@ -253,19 +323,15 @@ class SideBlock(Static):
 
     can_focus = True
 
-    def __init__(self, caption, body):
-        super().__init__(Text(body), markup=False)
+    def __init__(self, caption, body, id=None):
+        super().__init__(Text(body), markup=False, id=id)
         self.caption = caption
 
     def on_mount(self):
         self.border_title = self.caption
 
     def resize_by(self, rows=0, columns=0):
-        # outer_size includes the border; size does not, and styles set the outer box.
-        if rows:
-            self.styles.height = max(3, self.outer_size.height + rows)
-        if columns and self.parent is not None:
-            self.parent.styles.width = max(12, self.parent.outer_size.width + columns)
+        resize_block(self, rows, columns)
 
 
 class PanelBody(VerticalScroll):
@@ -287,10 +353,11 @@ class Dashboard(App):
     SideBlock { border: round $secondary; height: 1fr; padding: 0 1; }
     SideBlock:focus { border: round $accent; }
     Section { border: round $secondary; height: auto; min-height: 3; max-height: 12; padding: 0 1; }
+    Section.pinned { height: 1fr; max-height: 100%; }
     Section.stale { border-subtitle-color: $warning; }
     Section:focus { border: round $accent; }
-    KeyHelp, ErrorPopup, PreferencesScreen { align: center middle; background: $background 85%; }
-    PreferencesScreen Static { width: 48; height: auto; border: round $accent; padding: 0 2; }
+    KeyHelp, ErrorPopup, PreferencesScreen, LayoutScreen { align: center middle; background: $background 85%; }
+    PreferencesScreen Static, LayoutScreen Static { width: 56; height: auto; border: round $accent; padding: 0 2; }
     KeyHelp Static { width: auto; max-width: 100%; height: auto; border: round $accent; }
     ErrorPopup Static { width: auto; min-width: 30; max-width: 80%; height: auto; border: round $accent; padding: 0 2; }
     #hints { height: 1; width: 100%; border-top: none; background: $boost; }
@@ -345,7 +412,22 @@ class Dashboard(App):
         if themes.find_theme(selected_theme) is None:
             selected_theme = themes.DEFAULT_THEME
         self.theme = selected_theme
-        self.sections = [Section(k, self.entries[k]) for k in self.visible(order, saved)]
+        self.sections = self.make_sections(order, saved)
+
+    def placements(self, saved=None):
+        value = (state.preferences() if saved is None else saved).get("placements")
+        if not isinstance(value, dict):
+            return {}
+        return {k: v for k, v in value.items() if isinstance(k, str) and v in COLUMNS}
+
+    def make_sections(self, order=None, saved=None):
+        order = read_order() if order is None else order
+        saved = state.preferences() if saved is None else saved
+        placed = self.placements(saved)
+        return [Section(k, self.entries[k], placed.get(k, "middle")) for k in self.visible(order, saved)]
+
+    def column_sections(self, column):
+        return [s for s in self.sections if s.column == column]
 
     async def shutdown(self):
         if self.shutdown_started:
@@ -399,12 +481,14 @@ class Dashboard(App):
             yield Static(id="greeting")
         with Horizontal(id="main"):
             with Vertical(id="left"):
-                yield SideBlock("Sabitlenmiş modül", "Henüz modül tutturulmadı.\nKatalog için m.")
+                yield from self.column_sections("left")
+                yield SideBlock("Sabitlenmiş modül", "Henüz modül tutturulmadı.\nKatalog için m.", id="left-empty")
             with PanelBody(id="middle", can_focus=False):
                 yield Static(id="empty")
                 with Container(id="sections"):
-                    yield from self.sections
+                    yield from self.column_sections("middle")
             with Vertical(id="right"):
+                yield from self.column_sections("right")
                 yield SideBlock("Şimdi çalıyor", "Henüz bağlı değil.")
                 yield SideBlock("Yapay zeka", "henüz yapay zeka desteği eklenmedi")
         yield Static(messages.text("too_small"), id="too-small")
@@ -428,9 +512,13 @@ class Dashboard(App):
         if self.refresh_seconds:
             self.set_interval(self.refresh_seconds, self.auto_refresh)
         self.update_empty()
+        self.update_placeholders()
         self.apply_size(self.size)
         for section in self.sections:
             section.reload()
+
+    def update_placeholders(self):
+        self.base_screen.query_one("#left-empty").display = not self.column_sections("left")
 
     def update_empty(self):
         hint = self.base_screen.query_one("#empty", Static)
@@ -446,9 +534,9 @@ class Dashboard(App):
 
     def size_sections(self, body, height=None):
         height = height or body.size.height
-        rows = max(1, len(self.sections))
-        limit = max(3, min(int(height * .6), height // rows))
-        for section in self.sections:
+        middle = self.column_sections("middle")
+        limit = max(3, min(int(height * .6), height // max(1, len(middle))))
+        for section in middle:
             section.styles.max_height = limit
 
     def action_region(self, delta):
@@ -464,15 +552,16 @@ class Dashboard(App):
             return
         column = columns[target]
         if column.id == "middle":
-            destination = self.sections[0] if self.sections else None
+            destination = next(iter(self.column_sections("middle")), None)
         else:
-            destination = next(iter(column.query(SideBlock)), None)
+            destination = next(iter(column.query("Section, SideBlock")), None)
         if destination is not None:
             destination.focus()
 
     def action_resize(self, rows, columns):
-        if isinstance(self.focused, SideBlock):
-            self.focused.resize_by(rows, columns)
+        focused = self.focused
+        if isinstance(focused, SideBlock) or (isinstance(focused, Section) and focused.column != "middle"):
+            focused.resize_by(rows, columns)
             self.update_hints()
 
     def show_error(self, message):
@@ -506,13 +595,14 @@ class Dashboard(App):
         section = self.focused
         if section not in self.sections:
             return
-        index = self.sections.index(section)
-        target = index + delta
-        if 0 <= target < len(self.sections):
-            neighbor = self.sections[target]
+        group = self.column_sections(section.column)
+        target = group.index(section) + delta
+        if 0 <= target < len(group):
+            neighbor = group[target]
             section.parent.move_child(section, before=neighbor if delta < 0 else None,
                                       after=neighbor if delta > 0 else None)
-            self.sections[index], self.sections[target] = neighbor, section
+            i, j = self.sections.index(section), self.sections.index(neighbor)
+            self.sections[i], self.sections[j] = neighbor, section
             state.save(order=[s.key for s in self.sections])
 
     def action_modules(self):
@@ -522,12 +612,22 @@ class Dashboard(App):
 
     async def sync_sections(self):
         self.entries = discover(self.commands)
-        grid = self.base_screen.query_one("#sections")
-        await grid.remove_children()
-        self.sections = [Section(k, self.entries[k]) for k in self.visible(read_order(), state.preferences())]
-        await grid.mount(*self.sections)
+        await self.rebuild_sections()
+
+    async def rebuild_sections(self):
+        """Recreate every panel block in its saved column (after installs or placement changes)."""
+        await self.base_screen.query(Section).remove()
+        self.sections = self.make_sections()
+        for name in ("left", "right"):
+            pinned = self.column_sections(name)
+            if pinned:
+                await self.base_screen.query_one(f"#{name}").mount(*pinned, before=0)
+        middle = self.column_sections("middle")
+        if middle:
+            await self.base_screen.query_one("#sections").mount(*middle)
         self.size_sections(self.base_screen.query_one(PanelBody))
         self.update_empty()
+        self.update_placeholders()
         for section in self.sections:
             section.reload()
         self.clock()
