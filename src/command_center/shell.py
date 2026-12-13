@@ -27,7 +27,7 @@ from .text import clean
 from . import themes
 
 
-HINTS = "Tab odak · ←→ bölge · ↑↓ kaydır · wasd boyut · r yenile · [ ] taşı · t tema · m modüller · q çık"
+HINTS = "Tab odak · ←→ bölge · ↑↓ kaydır · wasd boyut · r yenile · [ ] taşı · t tema · o tercih · m modüller · q çık"
 MIN_HEIGHT = 24
 MIN_WIDTH = 60
 TOO_SMALL = messages.TEXT["tr"]["too_small"]
@@ -46,6 +46,7 @@ class KeyHelp(ModalScreen):
             "r / R · Paneli / tümünü yenile\n"
             "[ / ] · Paneli yukarı / aşağı taşı\n"
             "t · Temayı değiştir\n"
+            "o · Tercihler (tema, dil, çıkış)\n"
             "Enter · Paneli aç\n"
             "m · Katalog: Enter kur, x kaldır, y onayla\n"
             "? · Yardım   q / Ctrl+C · Çık"
@@ -64,6 +65,60 @@ class ErrorPopup(ModalScreen):
 
     def compose(self):
         yield Static(Text(self.message + "\n\n" + messages.text("popup_close")))
+
+
+class PreferencesScreen(ModalScreen):
+    """Centered preferences window (key `o`): theme, language, quit."""
+
+    ROWS = ("theme", "language", "quit")
+    BINDINGS = [("escape,o", "dismiss", "Kapat"), ("q", "app.quit", "Çık"),
+                ("up", "move(-1)", "Yukarı"), ("down", "move(1)", "Aşağı"),
+                ("left", "change(-1)", "Geri"), ("right", "change(1)", "İleri"),
+                ("enter", "activate", "Seç")]
+
+    def __init__(self):
+        super().__init__()
+        self.index = 0
+
+    def compose(self):
+        yield Static(id="prefs")
+
+    def on_mount(self):
+        self.redraw()
+
+    def row_text(self, row):
+        if row == "theme":
+            return messages.text("prefs_theme"), f"‹ {self.app.theme} ›"
+        if row == "language":
+            return messages.text("prefs_language"), f"‹ {messages.LANGUAGE_NAMES[messages.language()]} ›"
+        return messages.text("prefs_quit"), ""
+
+    def redraw(self):
+        lines = [messages.text("prefs_title"), ""]
+        for position, row in enumerate(self.ROWS):
+            label, value = self.row_text(row)
+            lines.append(f"{'❯ ' if position == self.index else '  '}{label:<10}{value}".rstrip())
+        lines += ["", messages.text("prefs_help")]
+        self.query_one("#prefs", Static).update(Text("\n".join(lines)))
+
+    def action_move(self, delta):
+        self.index = (self.index + delta) % len(self.ROWS)
+        self.redraw()
+
+    def action_change(self, delta):
+        row = self.ROWS[self.index]
+        if row == "theme":
+            self.app.step_theme(delta)
+        elif row == "language":
+            self.app.step_language(delta)
+        self.redraw()
+
+    async def action_activate(self):
+        if self.ROWS[self.index] == "quit":
+            self.dismiss()
+            await self.app.action_quit()
+        else:
+            self.action_change(1)
 
 
 def greeting(hour):
@@ -234,7 +289,8 @@ class Dashboard(App):
     Section { border: round $secondary; height: auto; min-height: 3; max-height: 12; padding: 0 1; }
     Section.stale { border-subtitle-color: $warning; }
     Section:focus { border: round $accent; }
-    KeyHelp, ErrorPopup { align: center middle; background: $background 85%; }
+    KeyHelp, ErrorPopup, PreferencesScreen { align: center middle; background: $background 85%; }
+    PreferencesScreen Static { width: 48; height: auto; border: round $accent; padding: 0 2; }
     KeyHelp Static { width: auto; max-width: 100%; height: auto; border: round $accent; }
     ErrorPopup Static { width: auto; min-width: 30; max-width: 80%; height: auto; border: round $accent; padding: 0 2; }
     #hints { height: 1; width: 100%; border-top: none; background: $boost; }
@@ -248,6 +304,7 @@ class Dashboard(App):
         ("left_square_bracket", "move(-1)", "Yukarı"),
         ("right_square_bracket", "move(1)", "Aşağı"),
         ("t", "cycle_theme", "Tema"),
+        ("o", "preferences", "Tercihler"),
         ("r", "refresh", "Yenile"),
         ("R", "refresh_all", "Tümünü yenile"),
         ("w", "resize(1, 0)", "Yükselt"),
@@ -332,6 +389,9 @@ class Dashboard(App):
         # Below the minimum size every function stops; only quitting stays available.
         if action == "quit" or not hasattr(self, "base_screen"):
             return True
+        # Arrow keys belong to the open window, not to dashboard regions.
+        if action == "region" and self.screen is not self.base_screen:
+            return False
         return not self.too_small()
 
     def compose(self) -> ComposeResult:
@@ -425,9 +485,22 @@ class Dashboard(App):
             self.push_screen(KeyHelp())
 
     def action_cycle_theme(self):
+        self.step_theme(1)
+
+    def step_theme(self, delta):
         index = themes.THEME_IDS.index(self.theme)
-        self.theme = themes.THEME_IDS[(index + 1) % len(themes.THEME_IDS)]
+        self.theme = themes.THEME_IDS[(index + delta) % len(themes.THEME_IDS)]
         state.save(theme=self.theme)
+
+    def step_language(self, delta):
+        codes = list(messages.TEXT)
+        code = codes[(codes.index(messages.language()) + delta) % len(codes)]
+        state.save(language=code)
+        self.base_screen.query_one("#too-small", Static).update(messages.text("too_small"))
+
+    def action_preferences(self):
+        if self.screen is self.base_screen:
+            self.push_screen(PreferencesScreen())
 
     def action_move(self, delta):
         section = self.focused

@@ -1,13 +1,14 @@
 """Fixed user-facing texts of the dashboard, in Turkish (default) and English.
 
 Every error or warning starts with "!" so it never depends on color alone.
-The language is read from the saved preferences ("language": "tr" | "en");
-the preferences screen that sets it arrives in a later stage.
+The language is read from the saved preferences ("language": "tr" | "en")
+and is changed in the preferences window (key `o`).
 """
 
 from . import state
 
 DEFAULT_LANGUAGE = "tr"
+LANGUAGE_NAMES = {"tr": "Türkçe", "en": "English"}
 
 TEXT = {
     "tr": {
@@ -20,6 +21,11 @@ TEXT = {
         "open_missing": "Komut bulunamadı: {name}",
         "open_failed": "Komut açılamadı.",
         "open_unsupported": "Bu terminalde komut açılamıyor.",
+        "prefs_title": "Tercihler",
+        "prefs_theme": "Tema",
+        "prefs_language": "Dil",
+        "prefs_quit": "Çık",
+        "prefs_help": "↑↓ seç · ←→ değiştir · Enter · Esc kapat",
     },
     "en": {
         "too_small": "!! Window Size Too Small !!",
@@ -31,6 +37,11 @@ TEXT = {
         "open_missing": "Command not found: {name}",
         "open_failed": "The command could not be opened.",
         "open_unsupported": "This terminal cannot open commands.",
+        "prefs_title": "Preferences",
+        "prefs_theme": "Theme",
+        "prefs_language": "Language",
+        "prefs_quit": "Quit",
+        "prefs_help": "↑↓ select · ←→ change · Enter · Esc close",
     },
 }
 
