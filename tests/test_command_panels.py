@@ -88,11 +88,13 @@ def test_explicit_open_and_reload(monkeypatch):
         async with app.run_test() as pilot:
             section = app.sections[0]
             section.focus()
-            for _ in range(100):
-                if section.data:
+            hints = app.query_one("#hints", Static)
+            # The hint needs both the loaded data and the applied focus; wait for the hint itself.
+            for _ in range(200):
+                if "Enter → configured" in hints.content.plain:
                     break
                 await asyncio.sleep(.02)
-            assert "Enter → configured" in app.query_one("#hints", Static).content.plain
+            assert "Enter → configured" in hints.content.plain
             assert not called
             await pilot.press("enter")
             assert called == [["configured"]] and section.generation == 2
