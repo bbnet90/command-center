@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The dashboard now shows a module's list (`command_center.lists` provider or command `list`) in its block: one row per line, `[x]`/`[ ]` for done, value right-aligned. If the list cannot be read, the block lines are shown instead; an empty list says there is nothing to show.
+
 - Add module placement in preferences (`o` → Layout): put each module in the left, middle or right column. Pinned panels share the column height and resize with `w/a/s/d`; `[` `]` reorder within a column.
 
 - Add a centered preferences window (`o`): theme, language (Turkish/English for fixed texts) and quit. Arrow keys stay inside the window while it is open.
