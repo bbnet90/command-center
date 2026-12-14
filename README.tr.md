@@ -56,7 +56,7 @@ sırayla gezmek için `t` tuşuna bas.
 
 Truecolor terminaller paletin tam hex renklerini kullanır. Diğer renk
 modlarında xterm-256 yedekleri seçilir (indeksler 16–255 aralığındadır).
-Yedek paletin zemin renkleri xterm gri rampından gelen nötr, siyaha yakın
+Yedek paletin zemin renkleri xterm gri rampasından gelen nötr, siyaha yakın
 koyu grilerdir; truecolor zeminleri de çok koyu ve düşük doygunlukludur.
 
 ## Modül sözleşmesi
