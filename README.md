@@ -25,17 +25,24 @@ input or output and `command-center --plain` select the static snapshot.
 
 | Key | Action |
 | --- | --- |
-| Tab / Shift+Tab | Focus the question input or next/previous panel |
-| ↑ ↓ / PageUp PageDown | Scroll inside the focused panel |
+| Tab / Shift+Tab | Focus the next / previous block |
+| ← → | Move between the left, middle and right regions |
+| ↑ ↓ / PageUp PageDown | Scroll inside the focused block |
+| w a s d | Resize the focused side block or pinned panel (height / width) |
 | r / R | Refresh the focused panel / all panels |
-| [ / ] | Move the focused panel earlier / later |
-| Enter | Open the focused panel's optional program, or submit a question in the input |
-| l / t | Cycle the layout / six fixed color themes |
+| [ / ] | Move the focused panel earlier / later within its column |
+| Enter | Open the focused panel's optional program |
+| t | Cycle six fixed color themes |
+| o | Preferences: theme, language (Turkish / English), module placement, quit |
 | m | Open the module catalog; Enter previews installation, x previews removal |
 | y | Confirm the displayed package operation |
-| Esc | Dismiss the modal or discard a pending model answer |
+| Esc | Dismiss the modal |
 | ? | Show keyboard help |
-| q / Ctrl+C | Quit (q outside text input); confirm if a package process is active |
+| q / Ctrl+C | Quit; confirm if a package process is active |
+
+In preferences, "Layout" puts each module in the left, middle or right column
+(← →). The dashboard needs at least 60 columns by 24 rows; a smaller terminal
+shows a size warning instead. Errors and warnings always start with `!`.
 
 ## Themes
 
@@ -62,12 +69,10 @@ the supplied xterm-256 fallback indices (all in the 16–255 range). Those
 fallback backgrounds use neutral near-black grays from the xterm grayscale
 ramp; the truecolor backgrounds are similarly very dark and restrained.
 
-Two-column layout activates at 100 terminal columns. Narrower terminals keep
-the saved preference and display one column. Panel borders show the last
-successful update time. After ten seconds the dashboard flags a slow panel
+Panel borders show the last successful update time. After ten seconds the dashboard flags a slow panel
 and continues to accept a late result.
 
-## Optional question provider
+## Optional model provider
 
 Register a callable in a separate installed package:
 
@@ -78,8 +83,8 @@ example = "example_provider:answer"
 
 `answer(question: str, context: str) -> str` receives up to 500 question
 characters and 4000 characters of loaded panel titles and lines. Return plain
-text. The UI limits answers to 2000 characters. Escape discards a pending
-answer. Set `llm = "example"` to select a provider, or use the first installed
+text. The dashboard has no question box; a provider is only discovered, for an
+AI module to use. Set `llm = "example"` to select a provider, or use the first installed
 ID alphabetically. Run `command-center llm` to inspect the selection.
 The distribution ships without a provider.
 
@@ -119,8 +124,10 @@ optional value is a short right-hand value and optional done is a boolean
 completion marker. Empty lists are valid. Text is cleaned; at most 500 rows are
 accepted, with text limited to 300 characters and value to 40. When output is
 clipped, the final row is the truncation notice. A malformed row rejects the
-whole list. This stage adds the data contract and discovery only; the dashboard
-does not render or read lists yet.
+whole list. The dashboard shows a module's list in its block instead of the block
+lines: one row per line, `[x]`/`[ ]` for `done`, `value` right-aligned. If the
+list cannot be read, the block lines are shown; an empty list says there is
+nothing to show.
 
 ## Configuration
 
@@ -136,13 +143,12 @@ panels = ["example", "another"]
 | panels | Visible panel IDs in preferred order |
 | catalog_refresh | Boolean, defaults to true; false disables catalog requests |
 | refresh_seconds | Automatic panel refresh interval. Missing or zero disables it; other integers clamp to 30–3600 seconds. Modals pause refreshes and active loads are skipped. |
-| layout | single (default) or two-column |
 | theme | One of `sari`, `mavi`, `kirmizi`, `yesil`, `mor`, or `gri`; defaults to `sari` |
 | llm | Preferred installed provider ID |
 | command_panel | Array of local command definitions (see below) |
 
-The state file stores `seen` catalog IDs and the dashboard's `order`, `layout`
-and `theme`. Saved choices override config defaults. Known saved order IDs
+The state file stores `seen` catalog IDs and the dashboard's `order`,
+`placements` (column per module), `language` and `theme`. Saved choices override config defaults. Known saved order IDs
 come first, followed by other visible panels in configured or alphabetical
 order. Writes are atomic. A corrupt state file is treated as missing.
 
