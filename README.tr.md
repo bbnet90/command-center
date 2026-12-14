@@ -17,16 +17,22 @@ Enter ile kaynağı ve komutu incele, y ile kurulumu onayla.
 | Tuş | İşlem |
 | --- | --- |
 | Tab / Shift+Tab | Odağı ileri veya geri taşı |
-| ↑ ↓ / PageUp PageDown | Paneli kaydır |
+| ← → | Sol, orta ve sağ bölgeler arasında geç |
+| ↑ ↓ / PageUp PageDown | Odaktaki bloğu kaydır |
+| w a s d | Odaktaki yan bloğu veya sabitlenmiş paneli yeniden boyutlandır |
 | r / R | Seçili paneli veya tüm panelleri yenile |
-| [ / ] | Panel sırasını değiştir |
-| Enter | Panelin programını aç veya soruyu gönder |
-| l / t | Yerleşimi veya temayı değiştir |
+| [ / ] | Paneli sütun içinde yukarı / aşağı taşı |
+| Enter | Panelin programını aç |
+| t | Temayı değiştir |
+| o | Tercihler: tema, dil (Türkçe / English), modül yerleşimi, çıkış |
 | m | Kataloğu aç. Enter ile kurulum, x ile kaldırma planını gör |
 | y / Esc | İşlemi onayla / pencereyi kapat |
 | ? | Yardımı aç |
 | q / Ctrl+C | Çık |
 
+Tercihler içindeki "Yerleşim" her modülü sol, orta veya sağ sütuna yerleştirir
+(← →). Pano en az 60 sütun ve 24 satır ister; daha küçük terminalde bir boyut
+uyarısı gösterir. Hata ve uyarılar her zaman `!` ile başlar.
 
 ## Temalar
 
@@ -46,11 +52,11 @@ seçmez; modül panellerinin yazı ve çerçeve renklerini etkin tema belirler.
 tablodaki başka bir kimlik) yaz. Varsayılan tema `sari`dir. state.json içindeki
 geçerli tema seçimi config.toml değerinden önceliklidir. Bilinmeyen kimlikler
 (eski Textual tema adları dâhil) sessizce `sari` temasına döner. Altı temayı
-sırayla gezmek için `t` tuşuna bas.
+sirayla gezmek için `t` tuşuna bas.
 
 Truecolor terminaller paletin tam hex renklerini kullanır. Diğer renk
 modlarında xterm-256 yedekleri seçilir (indeksler 16–255 aralığındadır).
-Yedek paletin zemin renkleri xterm gri rampasından gelen nötr, siyaha yakın
+Yedek paletin zemin renkleri xterm gri rampından gelen nötr, siyaha yakın
 koyu grilerdir; truecolor zeminleri de çok koyu ve düşük doygunlukludur.
 
 ## Modül sözleşmesi
@@ -82,8 +88,12 @@ modules.d kayıtlarında alan isteğe bağlıdır; eski tarifler ve kayıtlar de
 
 Blok ve liste çıktıları isteğe bağlı tam sayı refresh_seconds ipucu taşıyabilir.
 Çekirdek 5–3600 saniye aralığına kırpar, başka türleri yok sayar. Bu yalnızca
-bağlayıcı olmayan bir öneridir; bu aşamada zamanlayıcıya bağlanmaz ve listeler
-henüz arayüzde gösterilmez.
+bağlayıcı olmayan bir öneridir; bu aşamada zamanlayıcıya bağlanmaz.
+
+Dashboard, listesi olan modülün bloğunda blok satırları yerine listeyi gösterir:
+her satır tek satırdır, done için [x] / [ ] işareti konur, value sağa hizalanır.
+Liste okunamazsa blok satırları gösterilir; boş liste "Gösterilecek bir şey yok."
+yazar.
 
 **Salt okunur kuralı:** Blok veya liste okunurken modül hiçbir dosya, dizin,
 veritabanı ya da yapılandırma oluşturmamalı/değiştirmemeli; arka plan işi veya
@@ -121,7 +131,7 @@ oluşturulup indirildiğinde yapılır:
   katalog isteği yapmaz.
 
 Komut paneli, senin yetkinle çalışan ayrı bir programdır. Python paneli veya
-isteğe bağlı soru sağlayıcısı, Command Center sürecinin içinde çalışan kurulu bir
+isteye bağlı soru sağlayıcısı, Command Center sürecinin içinde çalışan kurulu bir
 pakettir. Sağlayıcı panel metnini görür (en fazla 4000 karakter). Kurduğun şeyi
 kontrol et.
 
