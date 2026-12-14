@@ -52,7 +52,7 @@ seçmez; modül panellerinin yazı ve çerçeve renklerini etkin tema belirler.
 tablodaki başka bir kimlik) yaz. Varsayılan tema `sari`dir. state.json içindeki
 geçerli tema seçimi config.toml değerinden önceliklidir. Bilinmeyen kimlikler
 (eski Textual tema adları dâhil) sessizce `sari` temasına döner. Altı temayı
-sirayla gezmek için `t` tuşuna bas.
+sırayla gezmek için `t` tuşuna bas.
 
 Truecolor terminaller paletin tam hex renklerini kullanır. Diğer renk
 modlarında xterm-256 yedekleri seçilir (indeksler 16–255 aralığındadır).
@@ -131,7 +131,7 @@ oluşturulup indirildiğinde yapılır:
   katalog isteği yapmaz.
 
 Komut paneli, senin yetkinle çalışan ayrı bir programdır. Python paneli veya
-isteye bağlı soru sağlayıcısı, Command Center sürecinin içinde çalışan kurulu bir
+isteğe bağlı soru sağlayıcısı, Command Center sürecinin içinde çalışan kurulu bir
 pakettir. Sağlayıcı panel metnini görür (en fazla 4000 karakter). Kurduğun şeyi
 kontrol et.
 
