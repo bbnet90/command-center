@@ -15,16 +15,17 @@ from textual.binding import Binding
 from textual.containers import Container, Horizontal, Vertical, VerticalScroll
 from textual.message import Message
 from textual.screen import ModalScreen
-from textual.widgets import Static
+from textual.widgets import Static, Checkbox
 
 from . import state
 from .command_panels import CommandLookupError, Processes, resolve_command
 from .config import read_order, refresh_interval, settings
 from .package_process import PackageProcess
-from .plugins import discover, inspect_panel
-from .rendering import clipped
+from .plugins import discover, inspect_panel, inspect_list, list_providers
+from .rendering import clipped, render_list
 from .text import clean
 from . import themes
+from .now_playing import get_now_playing_lines
 
 
 HINTS = "Tab odak · ←→ bölge · ↑↓ kaydır · wasd boyut · r yenile · [ ] taşı · t tema · m modüller · q çık"
@@ -67,16 +68,18 @@ class Section(VerticalScroll):
     BINDINGS = [("enter", "open_panel", "Aç")]
 
     class Loaded(Message):
-        def __init__(self, generation, data):
+        def __init__(self, generation, data, list_data=None):
             super().__init__()
             self.generation = generation
             self.data = data
+            self.list_data = list_data
 
     def __init__(self, key, entry):
         super().__init__()
         self.key = key
         self.entry = entry
         self.data = None
+        self.list_data = None
         self.caption = clean(key)
         self.rows = ["yükleniyor…"]
         self.generation = 0
@@ -92,7 +95,11 @@ class Section(VerticalScroll):
         self.border_title = Text(("❯ " if self.app.focused is self else "") + self.caption)
         if self.is_mounted:
             self.app.update_hints()
-            self.query_one(Static).update(clipped(self.rows, self.scrollable_content_region.width))
+            if self.list_data is not None:
+                content = render_list(self.list_data["rows"], self.scrollable_content_region.width)
+            else:
+                content = clipped(self.rows, self.scrollable_content_region.width)
+            self.query_one(Static).update(content)
 
     def reload(self):
         self.generation += 1
@@ -115,11 +122,17 @@ class Section(VerticalScroll):
 
     @background
     def fetch(self, token):
-        data = inspect_panel(self.entry).panel
-        self.post_message(self.Loaded(token, data))
+        panel_result = inspect_panel(self.entry)
+        list_result = None
+        try:
+            if self.key in list_providers():
+                list_result = inspect_list(self.entry)
+        except Exception:
+            pass
+        self.post_message(self.Loaded(token, panel_result.panel, list_result.data if list_result else None))
 
     def on_section_loaded(self, event):
-        token, data = event.generation, event.data
+        token, data, list_data = event.generation, event.data, event.list_data
         self.in_flight -= 1
         if self.is_mounted and token == self.generation:
             self.panel_loading = False
@@ -134,8 +147,12 @@ class Section(VerticalScroll):
                 data = {"title": self.key, "lines": ["Bu modüle ulaşılamadı"]}
             self.set_class(self.unresponsive and bool(self.last_success), "stale")
             self.data = data
+            self.list_data = list_data
             self.caption = clean(data["title"])
-            self.rows = data["lines"]
+            if list_data is not None:
+                self.rows = []
+            else:
+                self.rows = data["lines"]
             self.app.clock()
             self.redraw()
 
@@ -190,10 +207,67 @@ class SideBlock(Static):
             self.parent.styles.width = max(12, self.parent.outer_size.width + columns)
 
 
+class NowPlayingBlock(SideBlock):
+    """Right-column block that shows the currently playing MPRIS track."""
+
+    def __init__(self):
+        super().__init__("Şimdi çalıyor", "Henüz bağlı değil.")
+        self._refresh_task = None
+
+    async def on_mount(self):
+        SideBlock.on_mount(self)
+        self._refresh_task = asyncio.create_task(self._refresh_loop())
+
+    async def _refresh_loop(self):
+        while True:
+            try:
+                lines = get_now_playing_lines()
+                text = "\n".join(lines)
+                self.update(Text(text))
+            except Exception:
+                self.update(Text("şu an bir şey çalmıyor"))
+            await asyncio.sleep(5)
+
+    def resize_by(self, rows=0, columns=0):
+        # outer_size includes the border; size does not, and styles set the outer box.
+        if rows:
+            self.styles.height = max(3, self.outer_size.height + rows)
+        if columns and self.parent is not None:
+            self.parent.styles.width = max(12, self.parent.outer_size.width + columns)
+
+
 class PanelBody(VerticalScroll):
     def on_resize(self, event):
         self.app.size_sections(self, event.size.height)
         self.app.update_hints()
+
+
+class PreferencesScreen(ModalScreen):
+    """Tercihler ekranı: tema, dil, yerleşim, çıkış."""
+
+    def __init__(self, app):
+        super().__init__()
+        self._app = app
+
+    def compose(self):
+        from textual.widgets import Checkbox, Button, Static
+        from textual.containers import Vertical
+        saved = state.preferences()
+        four_column = bool(saved.get("four_column", False))
+        with Vertical(id="prefs-vertical"):
+            yield Static("Tercihler", id="prefs-title", classes="title")
+            yield Checkbox("4. Sütun", value=four_column, id="cb-four-column", classes="prefs-checkbox")
+            yield Button("Kaydet ve Kapat", id="btn-save", variant="primary")
+            yield Button("İptal", id="btn-cancel")
+
+    def on_button_pressed(self, event):
+        from textual.widgets import Button
+        if event.button.id == "btn-save":
+            cb = self.query_one("#cb-four-column", Checkbox)
+            state.queue_save(four_column=cb.value)
+            self.dismiss(True)
+        elif event.button.id == "btn-cancel":
+            self.dismiss(False)
 
 
 class Dashboard(App):
@@ -202,13 +276,15 @@ class Dashboard(App):
     #topbar { height: 3; border-bottom: solid $accent; align-horizontal: center; }
     #greeting { width: 100%; text-align: center; }
     #main { height: 1fr; }
+    #far-left { width: 1fr; height: 100%; display: none; }
+    Screen.four-column #far-left { display: block; }
     #left, #right { width: 1fr; height: 100%; }
     #middle { width: 2fr; height: 100%; }
     #sections { layout: grid; grid-size: 1; grid-rows: auto; height: auto; }
     #empty { height: auto; padding: 1 2; color: $text-muted; }
-    SideBlock { border: round $secondary; height: 1fr; padding: 0 1; }
+    SideBlock { border: round $surface-light; height: 1fr; padding: 0 1; }
     SideBlock:focus { border: round $accent; }
-    Section { border: round $secondary; height: auto; min-height: 3; max-height: 12; padding: 0 1; }
+    Section { border: round $surface-light; height: auto; min-height: 3; max-height: 12; padding: 0 1; }
     Section.stale { border-subtitle-color: $warning; }
     Section:focus { border: round $accent; }
     KeyHelp { align: center middle; background: $background 85%; }
@@ -217,10 +293,17 @@ class Dashboard(App):
     #too-small { display: none; width: 100%; height: 100%; content-align: center middle; text-style: bold; }
     Screen.too-small #topbar, Screen.too-small #main, Screen.too-small #hints { display: none; }
     Screen.too-small #too-small { display: block; }
+    #btn-save { width: 1fr; height: 3; margin: 1 0; background: $accent; color: $background; }
+    #btn-cancel { width: 1fr; height: 3; margin: 1 0; background: $surface-light; color: $text; }
+    #btn-save:focus, #btn-cancel:focus { border: round $warning; }
+    #prefs-vertical { width: 60; height: auto; border: round $accent; padding: 1 2; }
+    #prefs-title { text-align: center; text-style: bold; color: $accent; margin-bottom: 1; }
+    .prefs-checkbox { margin: 1 0; color: $text; }
     """
     BINDINGS = [
         ("question_mark", "help", "Yardım"),
         ("m", "modules", "Modüller"),
+        ("o", "preferences", "Tercihler"),
         ("left_square_bracket", "move(-1)", "Yukarı"),
         ("right_square_bracket", "move(1)", "Aşağı"),
         ("t", "cycle_theme", "Tema"),
@@ -264,12 +347,14 @@ class Dashboard(App):
         if themes.find_theme(selected_theme) is None:
             selected_theme = themes.DEFAULT_THEME
         self.theme = selected_theme
+        self.four_column = bool(saved.get("four_column", False))
         self.sections = [Section(k, self.entries[k]) for k in self.visible(order, saved)]
 
     async def shutdown(self):
         if self.shutdown_started:
             return
         self.shutdown_started = True
+        state.flush()
         self.commands.close()
         if self.open_child and self.open_child.returncode is None:
             try:
@@ -314,6 +399,9 @@ class Dashboard(App):
         with Vertical(id="topbar"):
             yield Static(id="greeting")
         with Horizontal(id="main"):
+            if self.four_column:
+                with Vertical(id="far-left"):
+                    yield SideBlock("Ek sütun", "Boş.")
             with Vertical(id="left"):
                 yield SideBlock("Sabitlenmiş modül", "Henüz modül tutturulmadı.\nKatalog için m.")
             with PanelBody(id="middle", can_focus=False):
@@ -321,7 +409,7 @@ class Dashboard(App):
                 with Container(id="sections"):
                     yield from self.sections
             with Vertical(id="right"):
-                yield SideBlock("Şimdi çalıyor", "Henüz bağlı değil.")
+                yield NowPlayingBlock()
                 yield SideBlock("Yapay zeka", "henüz yapay zeka desteği eklenmedi")
         yield Static(TOO_SMALL, id="too-small")
         yield Static(Text(HINTS, no_wrap=True), id="hints")
@@ -337,6 +425,8 @@ class Dashboard(App):
 
     def on_mount(self):
         self.base_screen = self.screen
+        if self.four_column:
+            self.base_screen.set_class(True, "four-column")
         if not self.entries:
             self.call_after_refresh(self.action_modules)
         self.clock()
@@ -398,7 +488,19 @@ class Dashboard(App):
     def action_cycle_theme(self):
         index = themes.THEME_IDS.index(self.theme)
         self.theme = themes.THEME_IDS[(index + 1) % len(themes.THEME_IDS)]
-        state.save(theme=self.theme)
+        state.queue_save(theme=self.theme)
+
+    def action_preferences(self):
+        if self.screen is self.base_screen:
+            self.push_screen(PreferencesScreen(self), self._preferences_result)
+
+    def _preferences_result(self, saved):
+        if saved:
+            self.four_column = bool(state.preferences().get("four_column", False))
+            if self.four_column:
+                self.base_screen.set_class(True, "four-column")
+            else:
+                self.base_screen.set_class(False, "four-column")
 
     def action_move(self, delta):
         section = self.focused
@@ -411,7 +513,7 @@ class Dashboard(App):
             section.parent.move_child(section, before=neighbor if delta < 0 else None,
                                       after=neighbor if delta > 0 else None)
             self.sections[index], self.sections[target] = neighbor, section
-            state.save(order=[s.key for s in self.sections])
+            state.queue_save(order=[s.key for s in self.sections])
 
     def action_modules(self):
         from .catalog_screen import CatalogScreen

@@ -53,13 +53,13 @@ def test_command_views(capsys):
     configure("""print('{"lines":["[red]"],"open":false}')""")
     for args, fragment in [(["--plain"], "[red]"), (["list"], "sample · komut"),
                            (["check"], "open komutu geçersiz"), (["doctor"], "sample: komut · OK")]:
-        assert main(args) == 0
+        assert asyncio.run(main(args)) == 0
         assert fragment in capsys.readouterr().out
 
 
 def test_isolated_command_detects_side_effect(capsys):
     configure("""from pathlib import Path;Path('new').touch();print('{"lines":[]}')""")
-    assert main(["check", "sample", "--isolated"]) == 1
+    assert asyncio.run(main(["check", "sample", "--isolated"])) == 1
     assert "panel dosya oluşturdu: new" in capsys.readouterr().out
 
 
@@ -70,7 +70,7 @@ def test_collision_and_invalid_config(monkeypatch, capsys):
     monkeypatch.setattr("importlib.metadata.entry_points",
                         lambda *, group: [ep] if group.endswith("panels") else [])
     assert discover()["sample"] is ep
-    assert main(["doctor"]) == 0
+    assert asyncio.run(main(["doctor"])) == 0
     out = capsys.readouterr().out
     assert "command_panel[2]" in out and "dist, komut" in out
 
@@ -86,7 +86,7 @@ def test_explicit_open_and_reload(monkeypatch):
         app = Dashboard(open_runner=open_runner)
         monkeypatch.setattr(app, "suspend", nullcontext)
         async with app.run_test() as pilot:
-            section = app.sections[0]
+            section = next(s for s in app.sections if s.key == "sample")
             section.focus()
             for _ in range(100):
                 if section.data:

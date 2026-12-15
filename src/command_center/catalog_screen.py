@@ -1,11 +1,9 @@
-from threading import Event
+import asyncio
 
 from rich.text import Text
-from .background import background
 from textual.screen import ModalScreen
 from textual.widgets import OptionList, RichLog, Static
 from textual.widgets.option_list import Option
-from textual.worker import get_current_worker
 
 from . import catalog_store, installer, state, updates
 from .text import clean
@@ -51,13 +49,13 @@ class CatalogScreen(ModalScreen):
         yield RichLog(max_lines=1000, markup=False, highlight=False, wrap=True)
         yield Static("Enter kur · u güncelle · b geri al · x kaldır · Esc kapat")
 
-    def on_mount(self):
+    async def on_mount(self):
         self.catalog = catalog_store.load_catalog()
         self.seen = state.read_seen(self.catalog.modules)
         self.update_rows = {row.id: row for row in updates.check_updates(self.entries, self.catalog)}
         self.result = catalog_store.RefreshResult(catalog_store.Status.DISABLED)
         self.populate()
-        self.refresh_catalog()
+        await self.refresh_catalog()
 
     def populate(self):
         self.shown.update(self.catalog.modules)
@@ -80,15 +78,14 @@ class CatalogScreen(ModalScreen):
         self.query_one("#source", Static).update(Text("\n".join(
             catalog_store.footer(self.catalog, self.result.status, self.result.http_code))))
 
-    @background
-    def refresh_catalog(self):
+    async def refresh_catalog(self):
         try:
             result = catalog_store.refresh_result()
             catalog = catalog_store.load_catalog()
         except Exception:
             result = catalog_store.RefreshResult(catalog_store.Status.OFFLINE)
             catalog = self.catalog
-        self.app.call_from_thread(self.refreshed, result, catalog)
+        self.refreshed(result, catalog)
 
     def refreshed(self, result, catalog):
         if self.is_mounted:
@@ -112,18 +109,18 @@ class CatalogScreen(ModalScreen):
     def on_option_list_option_selected(self, event):
         key = event.option.id
         if key not in self.entries:
-            self.start("add", key)
+            asyncio.create_task(self.start("add", key))
 
     def action_remove(self):
         key = self.selection()
         if key in self.entries:
-            self.start("remove", key)
+            asyncio.create_task(self.start("remove", key))
 
     def action_update(self):
         key = self.selection()
         row = self.update_rows.get(key)
         if row and row.status == "available":
-            self.start("update", key)
+            asyncio.create_task(self.start("update", key))
 
     def action_rollback(self):
         key = self.selection()
@@ -131,43 +128,41 @@ class CatalogScreen(ModalScreen):
             return
         record = updates.read_manifest()["modules"].get(key, {})
         if isinstance(record, dict) and isinstance(record.get("previous"), dict):
-            self.start("rollback", key)
+            asyncio.create_task(self.start("rollback", key))
 
-    def start(self, action, key):
+    async def start(self, action, key):
         if not self.busy:
             self.busy = True
             self.query_one(RichLog).clear()
-            self.operation(action, key, self.catalog)
+            await self.operation(action, key, self.catalog)
 
-    @background
-    def operation(self, action, key, catalog):
+    async def operation(self, action, key, catalog):
         rows = []
-        worker = get_current_worker()
         confirmed = False
 
         def emit(value, **kwargs):
             text = clean(value)
             if not confirmed:
                 rows.append(text)
-            self.app.call_from_thread(self.query_one(RichLog).write, Text(text))
+            self.query_one(RichLog).write(Text(text))
 
-        def confirm():
+        async def confirm():
             nonlocal confirmed
-            done = Event()
+            loop = asyncio.get_event_loop()
+            result_future = loop.create_future()
 
             def decided(value):
                 nonlocal confirmed
                 confirmed = bool(value)
-                done.set()
+                if not result_future.done():
+                    result_future.set_result(value)
 
-            self.app.call_from_thread(self.app.push_screen, Confirmation(rows.copy()), decided)
-            while not done.wait(0.1):
-                if worker.is_cancelled:
-                    return False
+            self.app.push_screen(Confirmation(rows.copy()), decided)
+            await result_future
             return confirmed
 
-        def run(argv, **kwargs):
-            return self.runner(argv, emit=emit, **kwargs)
+        async def run(argv, **kwargs):
+            return await self.runner(argv, emit=emit, **kwargs)
 
         try:
             if action in ("update", "rollback"):
@@ -180,21 +175,21 @@ class CatalogScreen(ModalScreen):
                     emit("Güncelleme öncesi ve sonrası wheel hazırlanacak; bağımlılıklar değişirse işlem durdurulacak.")
                 else:
                     emit(f"{key} önceki sürüme döndürülecek.")
-                if not confirm():
+                if not await confirm():
                     emit("İşlem iptal edildi.")
                     return
                 from .installer import Environment
                 if action == "update":
-                    updates.update_one(key, self.entries[key], catalog.modules[key],
-                                       python=Environment.current().target_python)
+                    await updates.update_one(key, self.entries[key], catalog.modules[key],
+                                             python=Environment.current().target_python, emit=emit)
                 else:
-                    updates.rollback_one(key, python=Environment.current().target_python)
-                self.app.call_from_thread(self.installed)
+                    await updates.rollback_one(key, python=Environment.current().target_python, emit=emit)
+                await self.installed()
             else:
-                code = installer.manage(action, key, False, self.entries, runner=run,
-                                        emit=emit, confirm=confirm, catalog=catalog)
+                code = await installer.manage(action, key, False, self.entries, runner=run,
+                                              emit=emit, confirm=confirm, catalog=catalog)
                 if confirmed and code == 0:
-                    self.app.call_from_thread(self.installed)
+                    await self.installed()
         except Exception:
             emit("Paket işlemi gerçekleştirilemedi.")
         finally:

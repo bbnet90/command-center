@@ -11,6 +11,7 @@ import re
 import subprocess
 import sys
 import zipfile
+import asyncio
 from types import SimpleNamespace
 
 import pytest
@@ -78,8 +79,10 @@ def test_rollback_swaps_current_and_previous_wheels(tmp_path, monkeypatch):
     monkeypatch.setattr(updates, "read_manifest", lambda: manifest)
     monkeypatch.setattr(updates, "write_manifest", lambda value: None)
     installed = []
-    monkeypatch.setattr(updates, "_install", lambda python, wheel, runner: installed.append(wheel))
-    assert updates.rollback_one("sample", python="python") == "b" * 40
+    async def install(python, wheel, runner):
+        installed.append(wheel)
+    monkeypatch.setattr(updates, "_install", install)
+    assert asyncio.run(updates.rollback_one("sample", python="python")) == "b" * 40
     assert installed == [previous]
     assert manifest["modules"]["sample"]["current"]["revision"] == "b" * 40
     assert manifest["modules"]["sample"]["previous"]["revision"] == "a" * 40
@@ -94,12 +97,11 @@ def test_rollback_refuses_missing_wheel(tmp_path, monkeypatch):
     monkeypatch.setattr(updates, "read_manifest", lambda: manifest)
     monkeypatch.setattr(updates, "_install", lambda *args: (_ for _ in ()).throw(AssertionError()))
     try:
-        updates.rollback_one("sample", python="python")
+        asyncio.run(updates.rollback_one("sample", python="python"))
     except ValueError as exc:
         assert "eksik" in str(exc)
     else:
         raise AssertionError("rollback should fail when a wheel is missing")
-
 
 
 def test_managed_update_status_uses_installed_checksum(tmp_path, monkeypatch):
@@ -118,14 +120,13 @@ def test_managed_update_status_uses_installed_checksum(tmp_path, monkeypatch):
     assert rows[0].installed == "b" * 64
 
 
-
 def test_update_all_cli_accepts_explicit_confirmation(monkeypatch):
     from command_center import cli
 
     monkeypatch.setattr(cli, "discover", lambda: {})
     monkeypatch.setattr(cli.catalog_store, "refresh_result", lambda: None)
     monkeypatch.setattr(updates, "check_updates", lambda entries, catalog: [])
-    assert cli.main(["update", "--all", "--yes"]) == 0
+    assert asyncio.run(cli.main(["update", "--all", "--yes"])) == 0
 
 
 def _write_wheel(path, version="1.0"):
@@ -189,26 +190,26 @@ def test_consecutive_updates_keep_real_wheel_names_and_rollback(tmp_path, monkey
                         lambda value: (manifest.clear(), manifest.update(__import__("copy").deepcopy(value))))
     _fake_environment(monkeypatch, tmp_path)
 
-    def build(python, wheel_source, commit, destination, runner):
+    async def build(python, wheel_source, commit, destination, runner):
         path = destination / f"sample_dist-{revisions[commit]}.0-py3-none-any.whl"
         return _write_wheel(path, revisions[commit] + ".0")
 
     monkeypatch.setattr(updates, "_build_wheel", build)
     installed = []
 
-    def install(python, wheel, runner):
+    async def install(python, wheel, runner):
         _assert_pep427_path(wheel)
         installed.append(Path(wheel))
 
     monkeypatch.setattr(updates, "_install", install)
-    assert updates.update_one("sample", object(), _revision_module("b" * 40), python=sys.executable) == "b" * 40
+    assert asyncio.run(updates.update_one("sample", object(), _revision_module("b" * 40), python=sys.executable)) == "b" * 40
     first_current = Path(manifest["modules"]["sample"]["current"]["wheel"])
     assert first_current.name == "sample_dist-2.0-py3-none-any.whl"
-    assert updates.update_one("sample", object(), _revision_module("c" * 40), python=sys.executable) == "c" * 40
+    assert asyncio.run(updates.update_one("sample", object(), _revision_module("c" * 40), python=sys.executable)) == "c" * 40
     second_current = Path(manifest["modules"]["sample"]["current"]["wheel"])
     assert second_current.name == "sample_dist-3.0-py3-none-any.whl"
     assert second_current.parent.name == "c" * 40
-    assert updates.rollback_one("sample", python=sys.executable) == "b" * 40
+    assert asyncio.run(updates.rollback_one("sample", python=sys.executable)) == "b" * 40
     assert Path(manifest["modules"]["sample"]["current"]["wheel"]).parent.name == "b" * 40
     assert len(installed) == 3
     assert all(path.is_file() for path in installed)
@@ -227,14 +228,14 @@ def test_failed_install_restores_previous_valid_wheel(tmp_path, monkeypatch):
                         lambda value: (manifest.clear(), manifest.update(__import__("copy").deepcopy(value))))
     _fake_environment(monkeypatch, tmp_path)
 
-    def build(python, wheel_source, commit, destination, runner):
+    async def build(python, wheel_source, commit, destination, runner):
         version = "1" if commit == "a" * 40 else "2"
         return _write_wheel(destination / f"sample_dist-{version}.0-py3-none-any.whl", version + ".0")
 
     monkeypatch.setattr(updates, "_build_wheel", build)
     attempts = []
 
-    def install(python, wheel, runner):
+    async def install(python, wheel, runner):
         _assert_pep427_path(wheel)
         attempts.append(Path(wheel))
         if len(attempts) == 1:
@@ -242,7 +243,7 @@ def test_failed_install_restores_previous_valid_wheel(tmp_path, monkeypatch):
 
     monkeypatch.setattr(updates, "_install", install)
     with pytest.raises(subprocess.CalledProcessError):
-        updates.update_one("sample", object(), _revision_module("b" * 40), python=sys.executable)
+        asyncio.run(updates.update_one("sample", object(), _revision_module("b" * 40), python=sys.executable))
     assert len(attempts) == 2
     assert attempts[0].parent.name == "b" * 40
     assert attempts[1].parent.name == "a" * 40

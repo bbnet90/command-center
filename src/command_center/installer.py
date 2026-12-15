@@ -1,3 +1,5 @@
+"""Package installation manager for Command Center modules."""
+import asyncio
 from dataclasses import dataclass
 from difflib import get_close_matches
 from pathlib import Path
@@ -37,7 +39,6 @@ class Environment:
     def target_python(self) -> str:
         if not self.uses_pipx or self.prefix.name == "command-center":
             return self.executable
-        # pipx inject explicitly targets the command-center venv.
         relative = "Scripts/python.exe" if os.name == "nt" else "bin/python"
         return str(self.prefix.parent / "command-center" / relative)
 
@@ -49,7 +50,7 @@ class Environment:
                    bool(shutil.which("pipx")), marker.is_file(), Path(home) if home else None)
 
 
-@dataclass
+@dataclass(frozen=True)
 class Plan:
     argv: list[str]
     blocked: bool = False
@@ -90,12 +91,12 @@ def plan(env: Environment, *, module: Module | None = None, dist: str | None = N
     return Plan([env.executable, "-m", "pip", *args])
 
 
-def report_orphan(source, env, runner, workdir, emit=line):
+async def report_orphan(source, env, runner, workdir, emit=line):
     emit("Paket kuruldu ama panel kaydı bulunamadı.")
     emit("Modül henüz command_center.panels giriş noktası sunmuyor olabilir.")
     try:
-        result = runner([env.target_python, "-m", "command_center.distributions", source],
-                        cwd=workdir, capture_output=True, text=True)
+        result = await runner([env.target_python, "-m", "command_center.distributions", source],
+                              cwd=workdir, capture_output=True, text=True)
         dist = result.stdout.removesuffix("\n")
         if result.returncode == 0 and PROJECT.fullmatch(dist):
             emit("Kaldırmak için:")
@@ -111,7 +112,7 @@ def report_manual_install(operation, emit):
     emit(shlex.join(operation.argv), plain=True)
 
 
-def manage(action, key, yes, entries, *, env=None, runner=None, emit=line, confirm=None, catalog=None) -> int:
+async def manage(action, key, yes, entries, *, env=None, runner=None, emit=line, confirm=None, catalog=None) -> int:
     if action not in ("add", "remove"):
         raise ValueError("Unknown package operation")
     if runner is None:
@@ -185,7 +186,7 @@ def manage(action, key, yes, entries, *, env=None, runner=None, emit=line, confi
         if not managed and operation.blocked:
             return 1
         if confirm is not None:
-            if not confirm():
+            if not await confirm():
                 emit("İşlem iptal edildi.")
                 return 0
         elif not yes:
@@ -199,9 +200,11 @@ def manage(action, key, yes, entries, *, env=None, runner=None, emit=line, confi
             from .managed import install, remove
             try:
                 if adding:
-                    install(item, runner)
+                    emit("Paket indiriliyor ve kuruluyor...")
+                    await install(item, runner)
                 else:
-                    remove(key, entries[key].argv[0])
+                    emit("Paket kaldırılıyor...")
+                    await remove(key, entries[key].argv[0])
                     from .updates import forget
                     forget(key)
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
@@ -209,10 +212,10 @@ def manage(action, key, yes, entries, *, env=None, runner=None, emit=line, confi
                 return 1
             emit("Kuruldu ve bağlandı." if adding else "Paket kaldırıldı.")
             return 0
-        # An unrelated local directory must never shadow a registry project name.
+        emit("İşlem başlatılıyor...")
         with tempfile.TemporaryDirectory() as workdir:
             try:
-                result = runner(operation.argv, cwd=workdir)
+                result = await runner(operation.argv, cwd=workdir)
             except (OSError, subprocess.SubprocessError) as exc:
                 emit(f"Paket işlemi başlatılamadı: {exc}")
                 if adding:
@@ -223,10 +226,10 @@ def manage(action, key, yes, entries, *, env=None, runner=None, emit=line, confi
                 if adding:
                     report_manual_install(operation, emit)
                 return 1
-            check = runner([env.target_python, "-m", "command_center", "list", "--plain"],
-                           cwd=workdir, capture_output=True, text=True)
+            check = await runner([env.target_python, "-m", "command_center", "list", "--plain"],
+                                 cwd=workdir, capture_output=True, text=True)
             if adding and not check.returncode and key not in check.stdout.splitlines():
-                report_orphan(item.source, env, runner, workdir, emit)
+                await report_orphan(item.source, env, runner, workdir, emit)
                 return 1
         if check.returncode:
             emit("Panel kayıtları doğrulanamadı.")
@@ -243,6 +246,7 @@ def manage(action, key, yes, entries, *, env=None, runner=None, emit=line, confi
         return 0
     except (EOFError, KeyboardInterrupt):
         emit("İşlem kesildi.")
+        return 1
     except (OSError, ValueError):
         emit("Paket işlemi gerçekleştirilemedi.")
     return 1

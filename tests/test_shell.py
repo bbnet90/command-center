@@ -98,6 +98,7 @@ def test_focus_order_layout_and_theme(monkeypatch):
             assert [s.key for s in app.sections] == ["b", "a"]
             await p.press("t")
             assert app.theme == "mavi"
+        state.flush()
         saved = Dashboard()
         assert [s.key for s in saved.sections] == ["b", "a"]
         assert saved.theme == app.theme
@@ -172,6 +173,7 @@ def test_theme_cycle_wraps_and_persists_identity(monkeypatch):
             for expected in (*THEME_IDS[1:], THEME_IDS[0]):
                 await pilot.press("t")
                 assert app.theme == expected
+                state.flush()
                 assert state.preferences()["theme"] == expected
     asyncio.run(exercise())
 
@@ -197,7 +199,7 @@ def test_llm(monkeypatch, capsys):
     # The answer box is gone from the core dashboard. Providers are optional
     # entry points; this checks only provider discovery and selection.
     setup(monkeypatch, [panel("visible")], [entry("z", lambda q, ctx: "ok"), entry("a", lambda q, ctx: "ok")])
-    assert main(["llm"]) == 0 and "a · seçili" in capsys.readouterr().out
+    assert asyncio.run(main(["llm"])) == 0 and "a · seçili" in capsys.readouterr().out
     (config_dir() / "config.toml").write_text('llm="z"')
     assert llm.providers()[1] == "z"
 
@@ -217,7 +219,7 @@ def test_catalog_flow(monkeypatch, install_venv):
     state.mark_seen([])
     calls = []
 
-    def run(argv, emit, **kwargs):
+    async def run(argv, emit, **kwargs):
         calls.append(argv)
         if kwargs.get("capture_output"):
             return SimpleNamespace(returncode=0, stdout="\n".join(ep.name for ep in installed))
@@ -260,10 +262,10 @@ def test_plain_and_terminal_dispatch(monkeypatch, capsys):
     monkeypatch.setattr(Dashboard, "run", lambda self: launched.append(self))
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
     monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
-    assert main([]) == 0 and len(launched) == 1
-    assert main(["--plain"]) == 0 and "╭" in capsys.readouterr().out
+    assert asyncio.run(main([])) == 0 and len(launched) == 1
+    assert asyncio.run(main(["--plain"])) == 0 and "╭" in capsys.readouterr().out
     monkeypatch.setattr(sys.stdout, "isatty", lambda: False)
-    assert main([]) == 0 and "╭" in capsys.readouterr().out and len(launched) == 1
+    assert asyncio.run(main([])) == 0 and "╭" in capsys.readouterr().out and len(launched) == 1
 
 
 def test_refresh_and_scroll(monkeypatch):
@@ -296,7 +298,7 @@ def test_catalog_failed_verification(monkeypatch, install_venv):
     item = Module("demo", "Deneme", "Açıklama", "panel", "demo-pkg", ref="1")
     monkeypatch.setattr(catalog_store, "load_catalog", lambda: catalog_store.Catalog({"demo": item}, 1))
 
-    def run(argv, **kwargs):
+    async def run(argv, **kwargs):
         name = "demo-pkg\n" if "command_center.distributions" in argv else ""
         return SimpleNamespace(returncode=0, stdout=name)
 
@@ -377,10 +379,10 @@ def test_quit_during_package_process(monkeypatch):
     async def exercise():
         app = Dashboard()
         async with app.run_test() as pilot:
-            child = asyncio.create_task(asyncio.to_thread(
-                app.packages.run, [sys.executable, "-c", "import time; time.sleep(120)"],
-                cwd=None, emit=lambda _: None,
-            ))
+            child = asyncio.create_task(
+                app.packages.run([sys.executable, "-c", "import time; time.sleep(120)"],
+                                 cwd=None, emit=lambda _: None)
+            )
             try:
                 await until(lambda: app.packages.child is not None)
                 await pilot.press("q")

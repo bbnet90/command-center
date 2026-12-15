@@ -1,6 +1,7 @@
 from pathlib import Path
 from types import SimpleNamespace
 import tomllib
+import asyncio
 
 import pytest
 
@@ -13,7 +14,7 @@ def test_version(flag, capsys):
     expected = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text())["project"]["version"]
     assert version.FALLBACK == version.version() == expected
     with pytest.raises(SystemExit) as stopped:
-        cli.main([flag])
+        asyncio.run(cli.main([flag]))
     assert stopped.value.code == 0
     assert capsys.readouterr().out == "command-center " + expected + "\n"
 
@@ -29,14 +30,14 @@ def test_version_fallback(monkeypatch):
 def test_help(command, capsys):
     args = [command, "--help"] if command else ["-h"]
     with pytest.raises(SystemExit) as stopped:
-        cli.main(args)
+        asyncio.run(cli.main(args))
     assert stopped.value.code == 0
     out = capsys.readouterr()
     assert not out.err and "Kullanım:" in out.out
     if command:
         assert out.out.count("  command-center ") == 2
     else:
-        for word in (*cli.COMMANDS, "--plain", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME",
+        for word in (*cli.COMMANDS, "--plain",
                      "catalog.local.toml", "config.toml", "state.json"):
             assert word in out.out
 
@@ -44,7 +45,7 @@ def test_help(command, capsys):
 @pytest.mark.parametrize("args", [["oops"], ["check", "--oops"], ["add"], ["--ve"]])
 def test_invalid_usage(args, capsys):
     with pytest.raises(SystemExit) as stopped:
-        cli.main(args)
+        asyncio.run(cli.main(args))
     assert stopped.value.code == 2
     out = capsys.readouterr()
     assert not out.out and "Geçersiz kullanım" in out.err
@@ -60,7 +61,7 @@ def test_offline_report(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(diagnostics.llm, "providers", lambda: ({"model": None}, "model"))
     config_dir().mkdir(parents=True)
     (config_dir() / "config.toml").write_text('catalog_refresh=false\nlayout=3\ntheme="bad"\nunknown=1')
-    assert cli.main(["doctor"]) == 0
+    assert asyncio.run(cli.main(["doctor"])) == 0
     out = capsys.readouterr().out
     for value in ("command-center: 0.2.0", "Python:", "Platform:", "Kurulum:", "Yorumlayıcı:",
                   "textual:", "rich:", "~/", "(var)", "(yok)", "catalog_refresh: tanındı",
@@ -69,4 +70,4 @@ def test_offline_report(tmp_path, monkeypatch, capsys):
                   "Seçili model: model", "TERM: term-example", "COLORTERM:", "Terminal:"):
         assert value in out
     (config_dir() / "config.toml").write_text("[")
-    assert cli.main(["doctor"]) == 0 and "okunamadı" in capsys.readouterr().out
+    assert asyncio.run(cli.main(["doctor"])) == 0 and "okunamadı" in capsys.readouterr().out

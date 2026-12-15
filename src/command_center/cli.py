@@ -1,4 +1,5 @@
 import argparse
+import asyncio
 import sys
 import subprocess
 
@@ -62,14 +63,13 @@ class Parser(argparse.ArgumentParser):
             rows.extend(("", "--plain       Statik görünümü yaz.",
                          "-V, --version Sürümü göster.", "-h, --help    Yardımı göster.", "", "Dosyalar:"))
             rows.extend(f"  {label}: {clean(str(path))}" for label, path in paths().items())
-            rows.extend(("", "Ortam: XDG_CONFIG_HOME, XDG_STATE_HOME, XDG_CACHE_HOME, HOME"))
         return "\n".join(rows) + "\n"
 
     def error(self, message):
         self.exit(2, "Geçersiz kullanım. Yardım için: command-center --help\n")
 
 
-def main(argv=()) -> int:
+async def main(argv=()) -> int:
     parser = Parser(prog="command-center", usage="command-center [seçenekler] [komut]")
     parser.add_argument("-V", "--version", action="version", version=f"command-center {version()}")
     parser.add_argument("--plain", action="store_true")
@@ -131,7 +131,7 @@ def main(argv=()) -> int:
         show_catalog(entries, result.status, mark=True, http_code=result.http_code)
     elif args.command in ("add", "remove"):
         from .installer import manage
-        return manage(args.command, args.id, args.yes, entries)
+        return await manage(args.command, args.id, args.yes, entries)
     elif args.command in ("updates", "update", "rollback"):
         from . import updates
         from .installer import Environment
@@ -155,7 +155,7 @@ def main(argv=()) -> int:
                 line("İşlem iptal edildi.")
                 return 0
             try:
-                revision = updates.rollback_one(args.id, python=Environment.current().target_python)
+                revision = await updates.rollback_one(args.id, python=Environment.current().target_python)
                 line(f"Geri alındı: {revision}")
                 return 0
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
@@ -174,7 +174,7 @@ def main(argv=()) -> int:
         failures = 0
         for row in targets:
             try:
-                revision = updates.update_one(row.id, entries[row.id],
+                revision = await updates.update_one(row.id, entries[row.id],
                     selected_catalog.modules[row.id], python=Environment.current().target_python)
                 line(f"{row.id} güncellendi: {revision}")
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
@@ -202,4 +202,8 @@ def main(argv=()) -> int:
 
 
 def entrypoint() -> int:
-    return main(sys.argv[1:])
+    if len(sys.argv) == 1 and sys.stdin.isatty() and sys.stdout.isatty():
+        from .shell import run_dashboard
+        run_dashboard()
+        return 0
+    return asyncio.run(main(sys.argv[1:]))

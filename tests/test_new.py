@@ -2,6 +2,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tomllib
+import asyncio
 
 import pytest
 
@@ -11,7 +12,7 @@ from command_center.cli import main
 
 def test_scaffold(tmp_path, capsys, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    assert main(["new", "sample-id"]) == 0
+    assert asyncio.run(main(["new", "sample-id"])) == 0
     root = Path("command-center-sample-id")
     files = {str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()}
     assert files == {"pyproject.toml", "README.md", ".gitignore", ".github/workflows/tests.yml",
@@ -37,7 +38,7 @@ def test_refuse_existing(tmp_path, existing):
         path.write_text("keep")
     else:
         path.symlink_to(tmp_path / "absent")
-    assert main(["new", "a", "--dir", str(path)]) == 1
+    assert asyncio.run(main(["new", "a", "--dir", str(path)])) == 1
     if existing == "directory":
         assert not list(path.iterdir())
     elif existing == "file":
@@ -48,6 +49,6 @@ def test_refuse_existing(tmp_path, existing):
 
 def test_custom_directory_and_invalid_id(tmp_path):
     dest = tmp_path / "custom"
-    assert main(["new", "../bad", "--dir", str(dest)]) == 2 and not dest.exists()
-    assert main(["new", "3-a-", "--dir", str(dest)]) == 0
+    assert asyncio.run(main(["new", "../bad", "--dir", str(dest)])) == 2 and not dest.exists()
+    assert asyncio.run(main(["new", "3-a-", "--dir", str(dest)])) == 0
     assert (dest / "src/command_center_3_a_/panel.py").is_file()

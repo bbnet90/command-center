@@ -1,6 +1,7 @@
 from importlib import metadata
 from pathlib import Path
 import sys
+import asyncio
 from types import SimpleNamespace
 
 import pytest
@@ -26,9 +27,9 @@ def test_conflict_and_config_order(monkeypatch, capsys):
         entries.reverse()
         assert discover()["p"].dist.name == "a-B"
         assert conflicts() == {"p": ["a-B", "ZZ"]}
-    main()
+    assert asyncio.run(main()) == 0
     assert capsys.readouterr().out.count("a-B") == 1
-    assert main(["check", "p"]) == 0
+    assert asyncio.run(main(["check", "p"])) == 0
     assert "Giriş noktası çakışması: p · a-B, ZZ" in capsys.readouterr().out
 
 
@@ -54,10 +55,10 @@ def test_capture_and_width(monkeypatch, capsys):
             return {"title": "Example", "lines": ["界"*24]}
         return provide
     monkeypatch.setattr(metadata, "entry_points", lambda **kw: [entry("wide", "pkg", load)])
-    main()
+    assert asyncio.run(main()) == 0
     dashboard = capsys.readouterr()
     assert "during import" not in dashboard.out and not dashboard.err
-    assert main(["check"]) == 0
+    assert asyncio.run(main(["check"])) == 0
     report = capsys.readouterr()
     assert not report.err
     for word in ("wide · pkg · OK", "ms", "1 satır", "en geniş: 48", "46 sütunu",
@@ -72,11 +73,11 @@ def test_failed_checks_and_suggestion(monkeypatch, capsys):
     entries = [entry("raising", "one", lambda: broken),
                entry("invalid", "two", lambda: lambda: {"title": "T", "lines": 13})]
     monkeypatch.setattr(metadata, "entry_points", lambda **kw: entries)
-    assert main(["check"]) == 1
+    assert asyncio.run(main(["check"])) == 1
     report = capsys.readouterr().out
     assert report.count("FAIL") == 2
     assert "RuntimeError: details" in report and "lines yalnızca metin" in report
-    assert main(["check", "raisin"]) == 1
+    assert asyncio.run(main(["check", "raisin"])) == 1
     assert "Benzer kimlikler: raising" in capsys.readouterr().out
 
 
@@ -110,8 +111,8 @@ def test_provider_closes_stream(monkeypatch, capsys):
         raise RuntimeError("stopped")
 
     monkeypatch.setattr(metadata, "entry_points", lambda **kw: [entry("p", "pkg", lambda: provider)])
-    assert main() == 0
+    assert asyncio.run(main()) == 0
     assert "captured" not in capsys.readouterr().out
-    assert main(["check"]) == 1
+    assert asyncio.run(main(["check"])) == 1
     output = capsys.readouterr().out
     assert "captured" in output and "stopped" in output

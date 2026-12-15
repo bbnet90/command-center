@@ -2,6 +2,7 @@ from importlib import metadata
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.error import HTTPError
+import asyncio
 
 import pytest
 
@@ -51,7 +52,7 @@ def test_http_failure(code, status, footer, monkeypatch, capsys):
     assert catalog_store.refresh(fetch) is status
     monkeypatch.setattr(catalog_store, "refresh_result", lambda: result)
     monkeypatch.setattr(metadata, "entry_points", lambda **kw: [])
-    assert main(["catalog"]) == 0
+    assert asyncio.run(main(["catalog"])) == 0
     assert capsys.readouterr().out.splitlines()[-1] == footer
 
 
@@ -78,12 +79,12 @@ def test_orphan_plan(resolved, monkeypatch, capsys):
     monkeypatch.setattr(installer, "load_catalog", lambda: catalog_store.Catalog({"p": item}, None))
     calls = []
 
-    def runner(argv, *, cwd, **kw):
+    async def runner(argv, *, cwd, **kw):
         assert Path(cwd).is_dir()
         calls.append((argv, cwd))
         return SimpleNamespace(returncode=0, stdout=resolved if len(calls) == 3 else "")
 
-    assert installer.manage("add", "p", True, {}, env=env, runner=runner) == 1
+    assert asyncio.run(installer.manage("add", "p", True, {}, env=env, runner=runner)) == 1
     assert len(calls) == 3 and len({cwd for _, cwd in calls}) == 1
     assert calls[-1][0] == [env.executable, "-m", "command_center.distributions", item.source]
     output = capsys.readouterr().out.splitlines()
@@ -99,7 +100,7 @@ def test_managed_instructions(monkeypatch, capsys):
     env = installer.Environment(Path("/sys"), Path("/sys"), "/sys/bin/python", False, True)
     item = Module("p", "Panel", "Example", "panel", "p", ref="1")
     monkeypatch.setattr(installer, "load_catalog", lambda: catalog_store.Catalog({"p": item}, None))
-    assert installer.manage("add", "p", True, {}, env=env, runner=lambda *a: pytest.fail()) == 1
+    assert asyncio.run(installer.manage("add", "p", True, {}, env=env, runner=lambda *a: pytest.fail())) == 1
     output = capsys.readouterr().out
     assert "Önce command-center" in output
     assert "pipx ile kurduktan sonra:\npipx inject command-center p==1" in output
@@ -113,11 +114,11 @@ def test_pipx_orphan_uses_target_python(monkeypatch, capsys):
     monkeypatch.setattr(installer, "load_catalog", lambda: catalog_store.Catalog({"p": item}, None))
     calls = []
 
-    def runner(argv, **kwargs):
+    async def runner(argv, **kwargs):
         calls.append(argv)
         return SimpleNamespace(returncode=0, stdout="dist-name\n" if len(calls) == 3 else "")
 
-    assert installer.manage("add", "p", True, {}, env=env, runner=runner) == 1
+    assert asyncio.run(installer.manage("add", "p", True, {}, env=env, runner=runner)) == 1
     assert calls[0] == ["pipx", "inject", "command-center", "dist-name"]
     assert all(argv[0] == str(root / "command-center/bin/python") for argv in calls[1:])
     assert capsys.readouterr().out.splitlines()[-1] == "pipx runpip command-center uninstall -y dist-name"

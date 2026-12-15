@@ -1,5 +1,6 @@
 """Install pinned, dependency-free npm command modules into private prefixes."""
 from contextlib import contextmanager
+import asyncio
 import errno
 import gzip
 import hashlib
@@ -65,15 +66,32 @@ class AssetRedirect(request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def download(source):
+async def download(source, emit=None):
+    """Download tarball asynchronously with progress reporting."""
     deadline = time.monotonic() + 60
     data = bytearray()
-    with request.build_opener(AssetRedirect()).open(source, timeout=10) as response:
-        while chunk := response.read1(65536):
-            data.extend(chunk)
-            if len(data) > LIMIT or time.monotonic() > deadline:
-                raise ValueError("Paket indirme sınırı aşıldı.")
-    return data
+    loop = asyncio.get_event_loop()
+
+    def _download():
+        with request.build_opener(AssetRedirect()).open(source, timeout=10) as response:
+            while True:
+                chunk = response.read1(65536)
+                if not chunk:
+                    break
+                data.extend(chunk)
+                if len(data) > LIMIT or time.monotonic() > deadline:
+                    raise ValueError("Paket indirme sınırı aşıldı.")
+        return bytes(data)
+
+    if emit:
+        emit("Paket indiriliyor...")
+
+    result = await loop.run_in_executor(None, _download)
+
+    if emit:
+        emit("Paket indirildi, doğrulanıyor...")
+
+    return result
 
 
 def manifest_version(data, executable):
@@ -144,31 +162,40 @@ def remove_empty_prefix(path):
             raise
 
 
-def install(item, runner):
+async def install(item, runner, emit=None):
+    """Install an npm-tarball module asynchronously."""
+    if emit:
+        emit("Node.js ve npm kontrol ediliyor...")
     node, npm = shutil.which("node"), shutil.which("npm")
     if not node or not npm:
         raise ValueError("Node.js 20+ ve npm PATH üzerinde bulunmalı.")
     npm_cmd = [npm]
     if os.name == "nt":
-        # Invoke npm through Node directly, including when the prefix has spaces.
         npm_cli = Path(npm).parent / "node_modules/npm/bin/npm-cli.js"
         if not npm_cli.is_file():
             raise ValueError(f"npm-cli.js bulunamadı: {npm_cli}. Standart bir Node.js kurulumu gerekir.")
         npm_cmd = [node, str(npm_cli)]
-    version = subprocess.check_output([node, "--version"], text=True, timeout=5)
-    if int(version.strip().lstrip("v").split(".")[0]) < 20:
+    if emit:
+        emit("Node.js sürümü kontrol ediliyor...")
+    version_output = await asyncio.to_thread(
+        subprocess.check_output, [node, "--version"], text=True, timeout=5
+    )
+    version = version_output.strip()
+    if int(version.lstrip("v").split(".")[0]) < 20:
         raise ValueError("Node.js 20+ gerekli.")
     path = record(item.id)
     with exclusive():
         if path.exists():
             raise ValueError("Modül kaydı zaten var.")
         try:
-            data = download(item.source)
+            data = await download(item.source, emit)
         except HTTPException as exc:
             raise ValueError("Paket indirilemedi.") from exc
         if hashlib.sha256(data).hexdigest() != item.sha256:
             raise ValueError("SHA-256 uyuşmuyor.")
-        version = manifest_version(data, item.executable)
+        version = await asyncio.to_thread(manifest_version, data, item.executable)
+        if emit:
+            emit(f"Sürüm {version} doğrulandı, kuruluyor...")
         token = uuid4().hex
         prefix = prefixes(item.id) / token
         prefix.mkdir(parents=True)
@@ -178,7 +205,10 @@ def install(item, runner):
                 archive.write_bytes(data)
                 argv = [*npm_cmd, "install", "--global", "--prefix", str(prefix), "--ignore-scripts",
                         "--offline", "--no-audit", "--no-fund", str(archive)]
-                if runner(argv, cwd=tmp, capture_output=True, text=True).returncode:
+                if emit:
+                    emit("npm paketi kuruluyor...")
+                result = await runner(argv, cwd=tmp, capture_output=True, text=True)
+                if result.returncode:
                     raise ValueError("npm kurulumu başarısız.")
                 row = dict(installation=token, version=version, title=item.title,
                            panel=[item.executable], open=[item.executable],
@@ -207,12 +237,13 @@ def install(item, runner):
                 content = "".join(f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in row.items())
                 atomic_write(path, content.encode())
         except BaseException:
-            shutil.rmtree(prefix)
+            shutil.rmtree(prefix, ignore_errors=True)
             remove_empty_prefix(prefix.parent)
             raise
 
 
-def remove(key, expected_program):
+async def remove(key, expected_program, emit=None):
+    """Remove an npm-tarball module asynchronously."""
     path = record(key)
     with exclusive():
         row = tomllib.loads(path.read_text(encoding="utf8"))
@@ -221,6 +252,8 @@ def remove(key, expected_program):
         prefix = prefixes(key) / row["installation"]
         # Unregister first: a crash during cleanup cannot expose a half-deleted panel.
         path.unlink()
+        if emit:
+            emit("Kurulum dosyaları temizleniyor...")
         if prefix.exists():
             shutil.rmtree(prefix)
         remove_empty_prefix(prefix.parent)
@@ -229,8 +262,11 @@ def remove(key, expected_program):
         except OSError:
             pass
 
-def update(item, expected_program, runner):
+
+async def update(item, expected_program, runner, emit=None):
     """Install a verified new token and atomically switch the module record."""
+    if emit:
+        emit("Node.js ve npm kontrol ediliyor...")
     node, npm = shutil.which("node"), shutil.which("npm")
     if not node or not npm:
         raise ValueError("Node.js 20+ ve npm PATH üzerinde bulunmalı.")
@@ -240,8 +276,13 @@ def update(item, expected_program, runner):
         if not npm_cli.is_file():
             raise ValueError(f"npm-cli.js bulunamadı: {npm_cli}. Standart bir Node.js kurulumu gerekir.")
         npm_cmd = [node, str(npm_cli)]
-    version_output = subprocess.check_output([node, "--version"], text=True, timeout=5)
-    if int(version_output.strip().lstrip("v").split(".")[0]) < 20:
+    if emit:
+        emit("Node.js sürümü kontrol ediliyor...")
+    version_output = await asyncio.to_thread(
+        subprocess.check_output, [node, "--version"], text=True, timeout=5
+    )
+    version_str = version_output.strip()
+    if int(version_str.lstrip("v").split(".")[0]) < 20:
         raise ValueError("Node.js 20+ gerekli.")
     path = record(item.id)
     with exclusive():
@@ -252,12 +293,16 @@ def update(item, expected_program, runner):
         if old_entry.argv[0] != expected_program or not Path(expected_program).is_file():
             raise ValueError("Modül kaydı değişti veya kurulu dosya eksik; listeyi yenileyin.")
         try:
-            data = download(item.source)
+            if emit:
+                emit("Yeni sürüm indiriliyor...")
+            data = await download(item.source, emit)
         except HTTPException as exc:
             raise ValueError("Paket indirilemedi.") from exc
         if hashlib.sha256(data).hexdigest() != item.sha256:
             raise ValueError("SHA-256 uyuşmuyor.")
-        version = manifest_version(data, item.executable)
+        version = await asyncio.to_thread(manifest_version, data, item.executable)
+        if emit:
+            emit(f"Sürüm {version} doğrulandı, kuruluyor...")
         token = uuid4().hex
         prefix = prefixes(item.id) / token
         prefix.mkdir(parents=True)
@@ -267,7 +312,10 @@ def update(item, expected_program, runner):
                 archive.write_bytes(data)
                 argv = [*npm_cmd, "install", "--global", "--prefix", str(prefix), "--ignore-scripts",
                         "--offline", "--no-audit", "--no-fund", str(archive)]
-                if runner(argv, cwd=tmp, capture_output=True, text=True).returncode:
+                if emit:
+                    emit("npm paketi kuruluyor...")
+                result = await runner(argv, cwd=tmp, capture_output=True, text=True)
+                if result.returncode:
                     raise ValueError("npm kurulumu başarısız.")
                 row = dict(installation=token, version=version, title=item.title,
                            panel=[item.executable], open=[item.executable],

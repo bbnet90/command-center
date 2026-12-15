@@ -23,7 +23,8 @@ def run(monkeypatch, config_path, capsys):
             return entries
 
         monkeypatch.setattr(metadata, "entry_points", discover)
-        main()
+        import asyncio
+        asyncio.run(main())
         result = capsys.readouterr()
         assert result.err == ""
         return result.out

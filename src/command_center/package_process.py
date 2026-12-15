@@ -12,25 +12,49 @@ class PackageProcess:
         self.child = None
         self.closing = False
 
-    def run(self, argv, *, emit, cwd, capture_output=False, text=True):
+    async def run(self, argv, *, emit, cwd, capture_output=False, text=True):
+        """Run a subprocess asynchronously, streaming output via emit()."""
+        proc = None
         with self.lock:
             if self.closing:
                 raise OSError("Application closing")
-            proc = subprocess.Popen(
-                argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE if capture_output else subprocess.STDOUT,
-                text=True, errors="replace", start_new_session=os.name == "posix",
+            proc = await asyncio.create_subprocess_exec(
+                *argv,
+                cwd=cwd,
+                stdin=subprocess.DEVNULL,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE if capture_output else asyncio.subprocess.STDOUT,
             )
             self.child = proc
+
         try:
-            with proc:
-                if capture_output:
-                    out, err = proc.communicate()
-                else:
-                    for row in proc.stdout:
-                        emit(row.rstrip("\n"))
-                    out = err = None
-                return subprocess.CompletedProcess(argv, proc.wait(), out, err)
+            stdout_chunks = []
+            stderr_chunks = []
+
+            async def read_stream(stream, chunks, is_stderr=False):
+                while True:
+                    line = await stream.readline()
+                    if not line:
+                        break
+                    decoded = line.decode("utf-8", errors="replace").rstrip("\n")
+                    if not is_stderr:
+                        emit(decoded)
+                    chunks.append(decoded)
+
+            if capture_output:
+                await asyncio.gather(
+                    read_stream(proc.stdout, stdout_chunks),
+                    read_stream(proc.stderr, stderr_chunks, is_stderr=True),
+                )
+                out = "\n".join(stdout_chunks)
+                err = "\n".join(stderr_chunks)
+            else:
+                await read_stream(proc.stdout, stdout_chunks)
+                out = "\n".join(stdout_chunks)
+                err = None
+
+            returncode = await proc.wait()
+            return subprocess.CompletedProcess(argv, returncode, out, err)
         finally:
             with self.lock:
                 self.child = None
@@ -41,19 +65,10 @@ class PackageProcess:
             proc = self.child
         if proc is None:
             return
-        if os.name == "posix":
-            try:
-                os.killpg(proc.pid, signal.SIGTERM)
-                for _ in range(60):
-                    await asyncio.sleep(.05)
-                    os.killpg(proc.pid, 0)
-                os.killpg(proc.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-        elif proc.poll() is None:
+        if proc.returncode is None:
             proc.terminate()
-            for _ in range(60):
-                if proc.poll() is not None:
-                    return
-                await asyncio.sleep(.05)
-            proc.kill()
+            try:
+                await asyncio.wait_for(proc.wait(), timeout=5)
+            except asyncio.TimeoutError:
+                proc.kill()
+                await proc.wait()

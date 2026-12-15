@@ -18,18 +18,20 @@ class ThemePreset:
     fg: str
     bg: str
     dim: str
+    light: str
     fg256: int
     bg256: int
     dim256: int
+    light256: int
 
 
 THEMES = (
-    ThemePreset("sari", "Sarı", "#FFF176", "#0D0D00", "#7A7435", 228, 232, 101),
-    ThemePreset("mavi", "Mavi", "#8AB4FF", "#0A1128", "#5874AB", 111, 233, 67),
-    ThemePreset("kirmizi", "Kırmızı", "#FF8A80", "#1A0505", "#AD5A54", 210, 232, 131),
-    ThemePreset("yesil", "Yeşil", "#8CF2A0", "#051A0A", "#478454", 121, 233, 65),
-    ThemePreset("mor", "Mor", "#D0A8FF", "#140A22", "#8367A4", 183, 233, 97),
-    ThemePreset("gri", "Gri", "#E0E0E0", "#101010", "#747474", 254, 233, 243),
+    ThemePreset("sari", "Sarı", "#FFF176", "#0D0D00", "#7A7435", "#1A1A00", 228, 232, 101, 235),
+    ThemePreset("mavi", "Mavi", "#8AB4FF", "#0A1128", "#5874AB", "#151A33", 111, 233, 67, 60),
+    ThemePreset("kirmizi", "Kırmızı", "#FF8A80", "#1A0505", "#AD5A54", "#2A0A0A", 210, 232, 131, 52),
+    ThemePreset("yesil", "Yeşil", "#8CF2A0", "#051A0A", "#478454", "#0A2A1A", 121, 233, 65, 58),
+    ThemePreset("mor", "Mor", "#D0A8FF", "#140A22", "#8367A4", "#1E0F2E", 183, 233, 97, 61),
+    ThemePreset("gri", "Gri", "#E0E0E0", "#101010", "#747474", "#1A1A1A", 254, 233, 243, 238),
 )
 
 DEFAULT_THEME = "sari"
@@ -108,11 +110,17 @@ def to_textual_theme(
     color_name = getattr(color_system, "name", color_system)
     is_truecolor = str(color_name).lower() == "truecolor"
     if is_truecolor:
-        foreground, background, muted = preset.fg, preset.bg, preset.dim
+        foreground, background, muted, light = (
+            preset.fg,
+            preset.bg,
+            preset.dim,
+            preset.light,
+        )
     else:
         foreground = xterm_256_hex(preset.fg256)
         background = xterm_256_hex(preset.bg256)
         muted = xterm_256_hex(preset.dim256)
+        light = xterm_256_hex(preset.light256)
 
     return TextualTheme(
         name=preset.id,
@@ -132,6 +140,8 @@ def to_textual_theme(
             "text": foreground,
             "text-muted": muted,
             "text-disabled": muted,
+            # Light variant for elevated surfaces / shadows / highlights.
+            "surface-light": light,
             # Focused list rows draw text in this color on the primary-colored
             # cursor bar. Use the theme background so the text stays readable.
             "block-cursor-foreground": background,

@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tarfile
 from threading import Event, Thread
+import asyncio
 
 import pytest
 
@@ -39,19 +40,21 @@ def module(tmp_path, monkeypatch):
 def test_decline_and_manual_collision(module, monkeypatch):
     from command_center.installer import manage
     monkeypatch.setattr(managed, "download", lambda *_: pytest.fail("unexpected download"))
-    assert manage("add", module.id, False, {}, confirm=lambda: False) == 0
+    async def confirm_no():
+        return False
+    assert asyncio.run(manage("add", module.id, False, {}, confirm=confirm_no)) == 0
     config_dir().mkdir(parents=True)
     config = config_dir() / "config.toml"
     text = '[[command_panel]]\nid="todo"\npanel=["custom"]'
     config.write_text(text)
-    assert main(["add", "todo", "--yes"]) == 0
+    assert asyncio.run(main(["add", "todo", "--yes"])) == 0
     assert config.read_text() == text and not managed.record("todo").exists()
 
 
 def test_missing_runtime(module, monkeypatch):
     monkeypatch.setattr(shutil, "which", lambda *_: None)
     with pytest.raises(ValueError, match="Node.js"):
-        managed.install(module, subprocess.run)
+        asyncio.run(managed.install(module, subprocess.run))
 
 
 @pytest.mark.skipif(not shutil.which("npm"), reason="npm runtime")
@@ -69,12 +72,14 @@ def test_transaction(module, monkeypatch, failure):
     if failure == "list-descriptor":
         descriptor["list"] = ["probe", "list"]
     data = archive(manifest, descriptor)
-    monkeypatch.setattr(managed, "download", lambda _: data)
+    async def download(source, emit=None):
+        return data
+    monkeypatch.setattr(managed, "download", download)
     item = replace(module, id="probe", executable="probe", sha256=hashlib.sha256(data).hexdigest())
     if failure == "digest":
         item = replace(item, sha256="0" * 64)
 
-    def run(argv, **kwargs):
+    async def run(argv, **kwargs):
         assert "--ignore-scripts" in argv and "--offline" in argv
         if failure == "interrupted":
             raise KeyboardInterrupt
@@ -84,23 +89,23 @@ def test_transaction(module, monkeypatch, failure):
 
     if failure and failure not in ("other-prefix", "list-descriptor"):
         with pytest.raises(KeyboardInterrupt if failure == "interrupted" else ValueError):
-            managed.install(item, run)
+            asyncio.run(managed.install(item, run))
         assert not managed.record("probe").exists()
         assert not managed.prefixes("probe").exists()
         return
-    managed.install(item, run)
+    asyncio.run(managed.install(item, run))
     entry = configured()[0]["probe"]
     assert Path(entry.argv[0]).is_absolute() and Path(entry.argv[0]).is_file()
     if failure == "list-descriptor":
         assert entry.list_argv[-1:] == ["list"]
     with pytest.raises(ValueError, match="zaten"):
-        managed.install(item, run)
+        asyncio.run(managed.install(item, run))
     leftover = managed.prefixes("probe") / "other-installation"
     if failure == "other-prefix":
         leftover.mkdir()
     old_lock = managed.record("probe").with_suffix(".lock")
     old_lock.touch()
-    managed.remove("probe", entry.argv[0])
+    asyncio.run(managed.remove("probe", entry.argv[0]))
     assert not old_lock.exists()
     if failure == "other-prefix":
         assert list(leftover.parent.iterdir()) == [leftover]
@@ -122,7 +127,7 @@ def test_parallel_adds_share_one_lock(module, tmp_path, monkeypatch, capsys):
     started, release = Event(), Event()
     results = []
 
-    def download(source):
+    async def download(source, emit=None):
         started.set()
         assert release.wait(10)
         return b"bad digest"
@@ -130,11 +135,11 @@ def test_parallel_adds_share_one_lock(module, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(managed, "download", download)
     other = replace(module, id="other")
     catalog = Catalog({module.id: module, other.id: other}, None)
-    thread = Thread(target=lambda: results.append(manage("add", module.id, True, {}, catalog=catalog)))
+    thread = Thread(target=lambda: results.append(asyncio.run(manage("add", module.id, True, {}, catalog=catalog))))
     thread.start()
     try:
         assert started.wait(5)
-        assert manage("add", other.id, True, {}, catalog=catalog) == 1
+        assert asyncio.run(manage("add", other.id, True, {}, catalog=catalog)) == 1
         assert "Başka bir modül işlemi sürüyor." in capsys.readouterr().out
     finally:
         release.set()
@@ -160,7 +165,7 @@ def test_invalid_catalog_entry(module, monkeypatch, capsys, field, value, reason
     (config_dir() / "catalog.local.toml").write_text(text, encoding="utf8")
     monkeypatch.setattr(managed, "install", lambda *a: pytest.fail("unexpected install"))
     assert "invalid" not in load_catalog().modules
-    assert main(["add", "invalid", "--yes"]) == 1
+    assert asyncio.run(main(["add", "invalid", "--yes"])) == 1
     output = capsys.readouterr().out
     assert "Katalog girişi geçersiz: invalid" in output and reason in output
 
@@ -174,6 +179,6 @@ def test_windows_missing_npm_script(module, tmp_path, monkeypatch):
         patch.setattr(subprocess, "check_output", lambda *a, **kw: pytest.fail("unexpected process"))
         patch.setattr(managed, "download", lambda *a: pytest.fail("unexpected download"))
         with pytest.raises(ValueError, match="npm-cli.js bulunamadı:") as caught:
-            managed.install(module, lambda *a, **kw: pytest.fail("unexpected install"))
+            asyncio.run(managed.install(module, lambda *a, **kw: pytest.fail("unexpected install")))
     expected = npm.parent / "node_modules/npm/bin/npm-cli.js"
     assert str(caught.value) == f"npm-cli.js bulunamadı: {expected}. Standart bir Node.js kurulumu gerekir."

@@ -4,6 +4,7 @@ Each retained revision is a locally built wheel. Updates are installed only
 after both wheels have been built and their runtime dependency declarations
 have been proven identical.
 """
+import asyncio
 from dataclasses import dataclass
 from importlib import metadata
 import json
@@ -187,27 +188,31 @@ def _wheel_metadata(path):
     return parsed.get("Name"), parsed.get("Version"), tuple(sorted(parsed.get_all("Requires-Dist", [])))
 
 
-def _build_wheel(python, source, commit, destination, runner):
+async def _build_wheel(python, source, commit, destination, runner):
+    """Build a wheel asynchronously."""
     destination.mkdir(parents=True, exist_ok=True)
     spec = f"git+{source}@{commit}"
-    runner([python, "-m", "pip", "wheel", "--no-deps", "--wheel-dir", str(destination), spec],
-           check=True, capture_output=True, text=True)
+    await asyncio.to_thread(runner, [python, "-m", "pip", "wheel", "--no-deps", "--wheel-dir", str(destination), spec],
+                           check=True, capture_output=True, text=True)
     wheels = sorted(destination.glob("*.whl"), key=lambda p: p.stat().st_mtime, reverse=True)
     if not wheels:
         raise ValueError("Wheel build produced no artifact")
     return wheels[0]
 
 
-def _install(python, wheel, runner):
-    runner([python, "-m", "pip", "install", "--no-deps", "--force-reinstall", "--no-index",
-            str(wheel)], check=True, capture_output=True, text=True)
+async def _install(python, wheel, runner):
+    """Install a wheel asynchronously."""
+    await asyncio.to_thread(runner, [python, "-m", "pip", "install", "--no-deps", "--force-reinstall", "--no-index",
+                  str(wheel)], check=True, capture_output=True, text=True)
 
 
-def update_one(key, entry, module, *, python, runner=subprocess.run):
+async def update_one(key, entry, module, *, python, runner=subprocess.run, emit=None):
     """Build, validate, and install one update; restore the old wheel on failure."""
+    if emit:
+        emit("Güncelleme denetleniyor...")
     if module.installer == "npm-tarball":
         from .managed import prefixes, update as update_managed
-        old_row, new_row = update_managed(module, entry.argv[0], runner)
+        old_row, new_row = await update_managed(module, entry.argv[0], runner, emit=emit)
         manifest = read_manifest()
         previous_record = manifest["modules"].get(key, {})
         previous_previous = previous_record.get("previous") if isinstance(previous_record, dict) else None
@@ -231,6 +236,8 @@ def update_one(key, entry, module, *, python, runner=subprocess.run):
                     and isinstance(old_row_data.get("installation"), str)
                     and re.fullmatch(r"[0-9a-f]{32}", old_row_data["installation"])):
                 shutil.rmtree(prefixes(key) / old_row_data["installation"], ignore_errors=True)
+        if emit:
+            emit("Güncelleme tamamlandı.")
         return new_row["sha256"]
     from .installer import Environment
     environment = Environment.current()
@@ -240,7 +247,7 @@ def update_one(key, entry, module, *, python, runner=subprocess.run):
     source, target = _target(module)
     if target is None:
         raise ValueError("Bu modül güvenli biçimde güncellenemiyor.")
-    name, direct_source, direct_revision = _dist_info(entry)
+    name, direct_source, direct_revision = await asyncio.to_thread(_dist_info, entry)
     manifest = read_manifest()
     record = manifest["modules"].get(key, {})
     saved_current = record.get("current") if isinstance(record, dict) else None
@@ -270,9 +277,13 @@ def update_one(key, entry, module, *, python, runner=subprocess.run):
         if retained_wheel is not None and retained_wheel.is_file():
             old_wheel = retained_wheel
         else:
-            old_wheel = _build_wheel(python, installed_source, installed, temp / "old", runner)
-        new_wheel = _build_wheel(python, source, target, temp / "new", runner)
-        old_meta, new_meta = _wheel_metadata(old_wheel), _wheel_metadata(new_wheel)
+            if emit:
+                emit("Eski sürüm wheel hazırlanıyor...")
+            old_wheel = await _build_wheel(python, installed_source, installed, temp / "old", runner)
+        if emit:
+            emit("Yeni sürüm wheel hazırlanıyor...")
+        new_wheel = await _build_wheel(python, source, target, temp / "new", runner)
+        old_meta, new_meta = await asyncio.to_thread(_wheel_metadata, old_wheel), await asyncio.to_thread(_wheel_metadata, new_wheel)
         if (normalized(old_meta[0] or "") != normalized(name)
                 or normalized(new_meta[0] or "") != normalized(name)):
             raise ValueError("Paket kimliği değişmiş; güncelleme engellendi.")
@@ -281,10 +292,12 @@ def update_one(key, entry, module, *, python, runner=subprocess.run):
         current_path = _retain_wheel(key, installed, old_wheel)
         previous_path = _retain_wheel(key, target, new_wheel)
         try:
-            _install(python, previous_path, runner)
+            if emit:
+                emit("Yeni sürüm kuruluyor...")
+            await _install(python, previous_path, runner)
         except BaseException:
             try:
-                _install(python, current_path, runner)
+                await _install(python, current_path, runner)
             finally:
                 try:
                     previous_path.unlink(missing_ok=True)
@@ -301,7 +314,7 @@ def update_one(key, entry, module, *, python, runner=subprocess.run):
         write_manifest(manifest)
     except BaseException:
         try:
-            _install(python, current_path, runner)
+            await _install(python, current_path, runner)
         finally:
             try:
                 previous_path.unlink(missing_ok=True)
@@ -315,10 +328,15 @@ def update_one(key, entry, module, *, python, runner=subprocess.run):
                 old_path.unlink(missing_ok=True)
             except OSError:
                 pass
+    if emit:
+        emit("Güncelleme tamamlandı.")
     return target
 
 
-def rollback_one(key, *, python, runner=subprocess.run):
+async def rollback_one(key, *, python, runner=subprocess.run, emit=None):
+    """Rollback a module to its previous version."""
+    if emit:
+        emit("Geri alma denetleniyor...")
     manifest = read_manifest()
     record = manifest["modules"].get(key)
     if not isinstance(record, dict):
@@ -338,6 +356,8 @@ def rollback_one(key, *, python, runner=subprocess.run):
         except BaseException:
             restore_record(key, old_row)
             raise
+        if emit:
+            emit("Geri alma tamamlandı.")
         return previous.get("revision")
     from .installer import Environment
     environment = Environment.current()
@@ -348,15 +368,18 @@ def rollback_one(key, *, python, runner=subprocess.run):
     previous_path = _wheel_path(key, previous.get("wheel"))
     if not all(p is not None and p.is_file() for p in (current_path, previous_path)):
         raise ValueError("Saklanan wheel dosyası eksik veya geçersiz; kurulum değiştirilmedi.")
-    _install(python, previous_path, runner)
+    if emit:
+        emit("Önceki sürüm geri yükleniyor...")
+    await _install(python, previous_path, runner)
     record["current"], record["previous"] = previous, current
     try:
         write_manifest(manifest)
     except BaseException:
-        _install(python, current_path, runner)
+        await _install(python, current_path, runner)
         raise
+    if emit:
+        emit("Geri alma tamamlandı.")
     return previous.get("revision")
-
 
 
 def forget(key):

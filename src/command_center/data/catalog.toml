@@ -1,6 +1,6 @@
 format = 1
-sequence = 2
-expires = 2027-06-10
+sequence = 4
+expires = 2027-06-13
 
 [[module]]
 id = "inventory"
@@ -8,7 +8,7 @@ title = "Evdeki Eşyalar"
 description = "Ev eşyalarını ve adetlerini yerel SQLite'ta tutar."
 kind = "panel"
 source = "git+https://github.com/bbnet90/home-inventory"
-ref = "2229b373821713aed665f3c464b3499379f1a6c6"
+ref = "659e8a843f99c1eddae2b821396c16c76b70b0ea"
 featured = true
 
 [[module]]
@@ -17,7 +17,7 @@ title = "Bütçe"
 description = "Aylık bütçe, gelir-gider ve günlük kullanılabilir para."
 kind = "panel"
 source = "git+https://github.com/bbnet90/budget-stream"
-ref = "0ef14fb9f138bbc56dd54e09589fab606a925dfa"
+ref = "f7f9eb7f286f3a9e601b4077ade5981faa9c4568"
 featured = true
 
 [[module]]
@@ -26,6 +26,6 @@ title = "Yapılacaklar"
 description = "Görevlerini terminalden takip et."
 kind = "command"
 installer = "npm-tarball"
-source = "https://github.com/bbnet90/todo-cli/releases/download/v1.1.0/todo-cli-1.1.0.tgz"
-sha256 = "91d32478af1951480b4e16001a15f3b178c800cedb322e41ca31947adefd0543"
+source = "https://github.com/bbnet90/todo-cli/releases/download/v1.2.0/todo-cli-1.2.0.tgz"
+sha256 = "ba5c188fb3ec1a9c72950a6babc52e5d7573ad2f73785976f432e369f618bcc1"
 executable = "todo"
