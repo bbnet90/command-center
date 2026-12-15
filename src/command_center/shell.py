@@ -535,7 +535,7 @@ class Dashboard(App):
         with Horizontal(id="main"):
             if self.four_column:
                 with Vertical(id="far-left"):
-                    yield SideBlock("Ek sütun", "Boş.", id="far-left-block")
+                    yield SideBlock("Ek sütun", "Boş.", sid="far-left-block")
             with Vertical(id="left"):
                 yield from self.column_sections("left")
                 yield SideBlock("Sabitlenmiş modül", "Henüz modül tuturulmadı.Katalog için m.", sid="left-empty")
