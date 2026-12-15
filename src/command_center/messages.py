@@ -43,6 +43,12 @@ TEXT: dict[str, dict[str, str]] = {
 }
 
 
+LANGUAGE_NAMES: dict[str, str] = {
+    "tr": "Türkçe",
+    "en": "English",
+}
+
+
 def language() -> str:
     """Return the active language code."""
     return "tr"
