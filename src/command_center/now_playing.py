@@ -5,9 +5,13 @@ bağlantısının başlığını ve uygulama adını gösterir.
 """
 from __future__ import annotations
 
+import asyncio
 import subprocess
 from dataclasses import dataclass
 from typing import Optional
+
+from dbus_next.aio import MessageBus
+from dbus_next import BusType
 
 
 @dataclass
@@ -25,13 +29,16 @@ class NowPlaying:
         lines = [f"♪ {self.title}"]
         if self.artist:
             lines.append(f"   {self.artist}")
+        bar = format_progress_bar(self.position_ms, self.length_ms)
+        if bar:
+            lines.append(f"   {bar}")
         lines.append(f"   Uygulama: {self.app}")
 
         if self.length_ms > 0:
-            pos_min = self.position_ms // 60000
-            pos_sec = (self.position_ms % 60000) // 1000
-            len_min = self.length_ms // 60000
-            len_sec = (self.length_ms % 60000) // 1000
+            pos_min = self.position_ms // 60000000
+            pos_sec = (self.position_ms % 60000000) // 1000000
+            len_min = self.length_ms // 60000000
+            len_sec = (self.length_ms % 60000000) // 1000000
             lines.append(f"   {pos_min}:{pos_sec:02d} / {len_min}:{len_sec:02d}")
 
         return lines
@@ -62,8 +69,93 @@ def _parse_properties(text: str) -> dict[str, str]:
     return props
 
 
+def format_progress_bar(position_ms: int, length_ms: int, width: int = 18) -> str:
+    """Unicode block karakterleriyle ilerleme çubuğu döndürür."""
+    if length_ms <= 0:
+        return ""
+    filled = int(width * position_ms / length_ms)
+    filled = max(0, min(width, filled))
+    return "█" * filled + "░" * (width - filled)
+
+
+async def _get_mpris_info() -> Optional[NowPlaying]:
+    """MPRIS üzerinden oynatıcı bilgilerini al."""
+    try:
+        bus = await MessageBus(bus_type=BusType.SESSION).connect()
+    except Exception:
+        return None
+
+    try:
+        proxy = bus.get_proxy_object(
+            "org.freedesktop.DBus",
+            "/org/freedesktop/DBus",
+            await bus.introspect("org.freedesktop.DBus", "/org/freedesktop/DBus"),
+        )
+        dbus_iface = proxy.get_interface("org.freedesktop.DBus")
+        names = await dbus_iface.call_list_names()
+    except Exception:
+        return None
+
+    players = [n for n in names if n.startswith("org.mpris.MediaPlayer2.")]
+    if not players:
+        return None
+
+    # İlk MPRIS oynatıcısını seç (en eski)
+    player = players[0]
+
+    try:
+        player_proxy = bus.get_proxy_object(
+            player,
+            "/org/mpris/MediaPlayer2",
+            await bus.introspect(player, "/org/mpris/MediaPlayer2"),
+        )
+        props_iface = player_proxy.get_interface("org.freedesktop.DBus.Properties")
+
+        metadata = await props_iface.call_get(
+            "org.mpris.MediaPlayer2.Player", "Metadata"
+        )
+        status = await props_iface.call_get(
+            "org.mpris.MediaPlayer2.Player", "PlaybackStatus"
+        )
+        position = await props_iface.call_get(
+            "org.mpris.MediaPlayer2.Player", "Position"
+        )
+
+        meta = metadata.value
+        title = meta.get("xesam:title").value if meta.get("xesam:title") else ""
+        artist_meta = meta.get("xesam:artist")
+        artist = artist_meta.value[0] if artist_meta and artist_meta.value else ""
+        length_us = meta.get("mpris:length").value if meta.get("mpris:length") else 0
+
+        title = str(title)
+        artist = str(artist)
+        position_ms = int(position.value)
+        length_ms = int(length_us)
+
+        app = player.replace("org.mpris.MediaPlayer2.", "")
+
+        return NowPlaying(
+            title=title,
+            artist=artist,
+            app=app,
+            position_ms=position_ms,
+            length_ms=length_ms,
+        )
+    except Exception:
+        return None
+
+
 def get_now_playing() -> Optional[NowPlaying]:
     """Sistem genelinde çalan sesi döndürür (web tarayıcıları dahil)."""
+    # Önce MPRIS dene (Masaüstü oynatıcılar için)
+    try:
+        result = asyncio.run(_get_mpris_info())
+        if result and result.title:
+            return result
+    except Exception:
+        pass
+
+    # MPRIS başarısız olursa PulseAudio/PipeWire pactl dene (Web tarayıcıları için)
     try:
         output = _run_pactl(["list", "sink-inputs"])
     except (RuntimeError, FileNotFoundError, subprocess.TimeoutExpired):
@@ -141,34 +233,9 @@ def get_now_playing() -> Optional[NowPlaying]:
     return best
 
 
-def format_progress_bar(position_ms: int, length_ms: int, width: int = 18) -> str:
-    """Unicode block karakterleriyle ilerleme çubuğu döndürür."""
-    if length_ms <= 0:
-        return ""
-    filled = int(width * position_ms / length_ms)
-    filled = max(0, min(width, filled))
-    return "█" * filled + "░" * (width - filled)
-
-
 def get_now_playing_lines() -> list[str]:
     result = get_now_playing()
     if result is None:
         return ["şu an bir şey çalmıyor"]
-    
-    lines = []
-    bar = format_progress_bar(result.position_ms, result.length_ms)
-    lines.append(f"♪ {result.title}")
-    if result.artist:
-        lines.append(f"   {result.artist}")
-    if bar:
-        lines.append(f"   {bar}")
-    lines.append(f"   Uygulama: {result.app}")
-    
-    if result.length_ms > 0:
-        pos_min = result.position_ms // 60000
-        pos_sec = (result.position_ms % 60000) // 1000
-        len_min = result.length_ms // 60000
-        len_sec = (result.length_ms % 60000) // 1000
-        lines.append(f"   {pos_min}:{pos_sec:02d} / {len_min}:{len_sec:02d}")
-    
-    return lines
+
+    return result.format_lines()
