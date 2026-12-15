@@ -72,7 +72,7 @@ def _parse_properties(text: str) -> dict[str, str]:
 def format_progress_bar(position_ms: int, length_ms: int, width: int = 18) -> str:
     """Unicode block karakterleriyle ilerleme çubuğu döndürür."""
     if length_ms <= 0:
-        return ""
+        return "░" * width  # Empty bar when no length info
     filled = int(width * position_ms / length_ms)
     filled = max(0, min(width, filled))
     return "█" * filled + "░" * (width - filled)
