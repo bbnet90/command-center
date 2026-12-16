@@ -112,11 +112,57 @@ def report_manual_install(operation, emit):
     emit(shlex.join(operation.argv), plain=True)
 
 
+async def _default_runner(argv, *, emit=None, cwd, capture_output=False, text=True):
+    proc = await asyncio.create_subprocess_exec(
+        *argv,
+        cwd=cwd,
+        stdin=subprocess.DEVNULL,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE if capture_output else asyncio.subprocess.STDOUT,
+    )
+    try:
+        stdout_chunks = []
+        stderr_chunks = []
+
+        async def read_stream(stream, chunks, is_stderr=False):
+            while True:
+                line = await stream.readline()
+                if not line:
+                    break
+                decoded = line.decode("utf-8", errors="replace").rstrip("\n")
+                if not is_stderr and emit is not None:
+                    emit(decoded)
+                chunks.append(decoded)
+
+        if capture_output:
+            await asyncio.gather(
+                read_stream(proc.stdout, stdout_chunks),
+                read_stream(proc.stderr, stderr_chunks, is_stderr=True),
+            )
+            out = "\n".join(stdout_chunks)
+            err = "\n".join(stderr_chunks)
+        else:
+            await read_stream(proc.stdout, stdout_chunks)
+            out = "\n".join(stdout_chunks)
+            err = None
+
+        returncode = await proc.wait()
+        return subprocess.CompletedProcess(argv, returncode, out, err)
+    finally:
+        if proc.returncode is None:
+            proc.terminate()
+            try:
+                await asyncio.wait_for(proc.wait(), timeout=5)
+            except asyncio.TimeoutError:
+                proc.kill()
+                await proc.wait()
+
+
 async def manage(action, key, yes, entries, *, env=None, runner=None, emit=line, confirm=None, catalog=None) -> int:
     if action not in ("add", "remove"):
         raise ValueError("Unknown package operation")
     if runner is None:
-        runner = subprocess.run
+        runner = _default_runner
     env = env or Environment.current()
     adding = action == "add"
     if not ID.fullmatch(key) and (adding or key not in entries):

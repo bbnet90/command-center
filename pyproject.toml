@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "command-center"
-version = "0.2.0"
+version = "0.2.1"
 description = "An offline-first terminal dashboard for independent local panels"
 readme = "README.md"
 license = "MIT"

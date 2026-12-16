@@ -63,7 +63,7 @@ def test_offline_report(tmp_path, monkeypatch, capsys):
     (config_dir() / "config.toml").write_text('catalog_refresh=false\nlayout=3\ntheme="bad"\nunknown=1')
     assert asyncio.run(cli.main(["doctor"])) == 0
     out = capsys.readouterr().out
-    for value in ("command-center: 0.2.0", "Python:", "Platform:", "Kurulum:", "Yorumlayıcı:",
+    for value in ("command-center: 0.2.1", "Python:", "Platform:", "Kurulum:", "Yorumlayıcı:",
                   "textual:", "rich:", "~/", "(var)", "(yok)", "catalog_refresh: tanındı",
                   "catalog_refresh: false", "layout: geçersiz", "theme: geçersiz", "unknown: tanınmıyor",
                   "Kaynak: çatıyla gelen liste", "example-package · OK", " ms", "pkg-a, pkg-b",

@@ -1,6 +1,6 @@
 from importlib import metadata
 
-FALLBACK = "0.2.0"
+FALLBACK = "0.2.1"
 
 
 def version():
