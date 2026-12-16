@@ -137,10 +137,12 @@ def test_sequence_never_goes_below_the_bundled_list(monkeypatch):
 
 
 def test_expired_catalog_is_rejected(monkeypatch):
-    yesterday = (date.today() - timedelta(days=1)).isoformat()
-    assert refresh(monkeypatch, catalog(expires=yesterday)).status == store.Status.STALE
-    today = date.today().isoformat()
-    assert refresh(monkeypatch, catalog(expires=today)).status == store.Status.UPDATED
+    # Use a fixed UTC time to avoid timezone issues
+    fixed_time = 1704067200  # 2024-01-01 00:00:00 UTC
+    yesterday = date(2023, 12, 31).isoformat()
+    assert refresh(monkeypatch, catalog(expires=yesterday), clock=lambda: fixed_time).status == store.Status.STALE
+    today = date(2024, 1, 1).isoformat()
+    assert refresh(monkeypatch, catalog(expires=today), clock=lambda: fixed_time).status == store.Status.UPDATED
 
 
 @pytest.mark.parametrize("data", [catalog(sequence=None), catalog(expires=None), catalog(sequence=0),

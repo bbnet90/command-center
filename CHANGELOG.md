@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- The dashboard now shows a module's list (`command_center.lists` provider or command `list`) in its block: one row per line, `[x]`/`[ ]` for done, value right-aligned. If the list cannot be read, the block lines are shown instead; an empty list says there is nothing to show.
+
+- Add module placement in preferences (`o` → Layout): put each module in the left, middle or right column. Pinned panels share the column height and resize with `w/a/s/d`; `[` `]` reorder within a column.
+
+- Add a centered preferences window (`o`): theme, language (Turkish/English for fixed texts) and quit. Arrow keys stay inside the window while it is open.
+
+- Dashboard panel states and errors: every error starts with `!`, empty panels say so, app-level errors open in a centered popup (Enter/Esc), overflowing panels show a scroll hint, the catalog offline note is marked, and the too-small warning is available in Turkish and English (`language` preference).
+
 - Verify downloaded catalogs with an Ed25519 signature, a sequence number (no rollback) and an expiry date. Add `tools/catalog_sign.py` for the maintainer and a `cryptography` dependency.
 
 - Add six fixed dashboard color themes with WCAG-checked truecolor and xterm-256 palettes.
@@ -9,6 +17,14 @@
 - Add an optional read-only list output contract for Python and command modules, plus non-binding refresh hints.
 
 - Update the bundled Todo panel to v1.1.0 and share its task list with standalone Todo.
+
+## 0.2.1
+
+- Fix async runner for npm-tarball module installs from CLI (non-dashboard)
+- Add 4th column toggle in Preferences (`o`)
+- Now Playing panel with ASCII progress bar (MPRIS + pactl fallback)
+- Update key hints (remove `[ ]`, add arrow navigation)
+- Version bump to 0.2.1
 
 ## 0.2.0
 

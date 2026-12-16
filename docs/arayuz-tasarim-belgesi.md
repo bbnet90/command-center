@@ -30,6 +30,7 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
 ## 3. Modül yerleştirme
 
 - Modüller sol, sağ ve (açıksa) 4. sütun arasında taşınabilir.
+- **Taşıma Tercihler'den yapılır** (Enes kararı, Stage 6): `o` → Yerleşim. Modül seçilir, ←→ ile Sol / Orta / Sağ sütuna atanır. Ayrı bir taşıma tuşu yoktur. Bir sütunun içindeki sıra `[` ve `]` ile değişir. Yan sütundaki paneller sütun yüksekliğini eşit paylaşır, `w/a/s/d` ile boyutlandırılır (şimdilik kaydedilmez).
 - "Şimdi çalıyor" ve "yapay zeka" blokları da diğer modüller gibi taşınabilir. Sağdan sola ya da tersine geçebilirler.
 - Varsayılan düzen ilk açılışta şu şekildedir: sol sütunda todo, sağda şimdi çalıyor ve altında yapay zeka. Bu düzen sonradan tamamen değiştirilebilir.
 - **Yapay zeka bloğu bir modüldür.** Yapay zeka modülü kurulu değilse blok "henüz yapay zeka desteği eklenmedi" yazar. Kurulduğunda kendi içeriğini kendisi sağlar.
@@ -61,10 +62,20 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
 
 ## 7. Hata ve içerik gösterimi
 
-- Uygulama hataları ortada bir popup olarak gösterilir.
+- Uygulama hataları ortada bir popup olarak gösterilir. Popup Enter ya da Esc ile kapanır. Örnek: bir modülün komutu açılamadı.
 - Modül hataları modülün kendi alanında gösterilir.
+- **Her hata ve uyarı `!` ile başlar**, anlamı renge dayanmaz. Küçük pencere uyarısı `!!` ile başlar.
+- Panel durumları (Stage 4):
+  - *yükleniyor:* `yükleniyor…`
+  - *normal:* başlık ve satırlar
+  - *boş:* modül satır vermediyse `Gösterilecek bir şey yok.` (hata değildir, `!` almaz)
+  - *ulaşılamıyor:* modül yüklenemedi ya da hata verdi → `! Bu modüle ulaşılamadı`
+  - *yanıt vermiyor:* ilk yüklemede 10 saniyeyi aşarsa → `! Modül yanıt vermiyor…`
+  - *eski veri:* yenileme başarısız ama önceki başarılı veri var → eski satırlar kalır, alt başlıkta `eski veri · SS:DD`
+- Katalog çevrimdışıysa önbellekteki (ya da çatıyla gelen) liste gösterilir; altında `Kaynak:` satırı ve `!` ile başlayan kısa bir not çıkar.
 - Blok gövdesi, mevcut çalışma şekliyle aynı kalır: başlık ve düz metin satırları. Uyarı rengi ya da rol işaretleme yoktur.
-- Bir liste alandan taşarsa o alan aşağı ok tuşu ile kaydırılır.
+- Bir liste alandan taşarsa o alan aşağı ok tuşu ile kaydırılır; taşan alanın alt başlığında `↓ devamı var` görünür.
+- Sabit metinler Türkçe ve İngilizce tutulur (`messages.py`). Dil, kullanıcı durum dosyasındaki `language` değerinden (`tr` / `en`) okunur, varsayılan Türkçe'dir. Dil seçimi ekranı Stage 5'te gelir.
 
 ## 8. Kalıcılık
 
@@ -87,8 +98,9 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
 ## 10. Açık noktalar
 
 - Düzen ve tutturma ayarları her değişiklikte mi, yoksa çıkışta mı kaydedilsin?
-- Yan sütunlarda modül taşıma tuşları (henüz belirlenmedi).
-- Ok tuşlarının davranışı: ← → bölgeler arası geçiş, ↑ ↓ odaklı bölge içinde kaydırma (karar verildi, Stage 3 PR'ında dokümana işlenecek).
+- Yan sütunlarda modül taşıma (karar verildi, Stage 6): ayrı tuş yok, Tercihler > Yerleşim ekranından yapılır.
+- Yan blok boyutlarının (`w/a/s/d`) kaydedilmesi: şimdilik yalnızca oturum boyunca geçerli; kaydetme anı kararıyla birlikte netleşecek.
+- Ok tuşları (karar verildi, Stage 3'te uygulandı): ← → bölgeler arası geçiş, ↑ ↓ odaklı bölge içinde kaydırma.
 - Sürükleme ile ayırıcıyı tutarken fare hareketinin çözünürlüğü (hücre bazlı mı, piksel bazlı mı?). Terminal fare desteği piksel değil hücre bazlı olduğu için hücre bazlı varsayılmıştır.
 
 ## 11. Test

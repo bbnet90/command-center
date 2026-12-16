@@ -22,7 +22,7 @@ from .now_playing import get_now_playing_lines
 from .command_panels import CommandLookupError, Processes, resolve_command
 from .config import read_order, refresh_interval, settings
 from .package_process import PackageProcess
-from .plugins import discover, inspect_list, inspect_panel, list_providers
+from .plugins import discover, inspect_list, inspect_panel, list_entry, list_providers
 from .rendering import clipped, list_lines
 from .text import clean
 from . import themes
@@ -362,10 +362,8 @@ class SideBlock(Static):
 
     can_focus = True
 
-    def __init__(self, caption, body, sid=None):
-        safe = "".join(c if c.isascii() and c.isalnum() or c == "-" else "-" for c in caption.lower().replace(" ", "-"))
-        safe = "-".join(p for p in safe.split("-") if p) or "block"
-        super().__init__(Text(body), markup=False, id=sid or "side-" + safe)
+    def __init__(self, caption, body, id=None):
+        super().__init__(Text(body), markup=False, id=id)
         self.caption = caption
 
     def on_mount(self):
@@ -552,10 +550,10 @@ class Dashboard(App):
             yield Static(id="greeting")
         with Horizontal(id="main"):
             with Vertical(id="far-left"):
-                yield SideBlock("Ek sütun", "Boş.", sid="far-left-block")
+                yield SideBlock("Ek sütun", "Boş.", id="far-left-block")
             with Vertical(id="left"):
                 yield from self.column_sections("left")
-                yield SideBlock("Sabitlenmiş modül", "Henüz modül tuturulmadı.Katalog için m.", sid="left-empty")
+                yield SideBlock("Sabitlenmiş modül", "Henüz modül tuturulmadı.\nKatalog için m.", id="left-empty")
             with PanelBody(id="middle", can_focus=False):
                 yield Static(id="empty")
                 with Container(id="sections"):

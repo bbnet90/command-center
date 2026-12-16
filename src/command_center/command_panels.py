@@ -29,17 +29,31 @@ def resolve_command(argv, env=None):
     program = argv[0]
     if not path.dirname(program):
         search = env.get("PATH", os.defpath)
+        if not search:
+            raise CommandLookupError(f"PATH boş: {argv[0]} bulunamadı")
         if windows and env.get("PATHEXT") != os.environ.get("PATHEXT"):
             # which() only consults the parent PATHEXT. Respect a child override
             # without mutating the process environment in a dashboard thread.
             extensions = (env.get("PATHEXT") or ".COM;.EXE;.BAT;.CMD").split(";")
-            names = [program + ext for ext in extensions if ext]
-            if program.lower().endswith(tuple(ext.lower() for ext in extensions if ext)):
+            extensions = [ext for ext in extensions if ext]  # Filter empty
+            names = [program + ext for ext in extensions]
+            if program.lower().endswith(tuple(ext.lower() for ext in extensions)):
                 names.insert(0, program)
-            program = next((candidate for folder in search.split(";") for name in names
+            program = next((candidate for folder in search.split(path.sep) for name in names
                             if os.path.isfile(candidate := path.join(folder, name))), None)
         else:
-            program = shutil.which(program, path=search)
+            # Temporarily set PATHEXT for shutil.which if custom PATHEXT is provided
+            old_pathext = os.environ.get("PATHEXT")
+            if windows and env.get("PATHEXT") and env.get("PATHEXT") != os.environ.get("PATHEXT"):
+                os.environ["PATHEXT"] = env["PATHEXT"]
+            try:
+                program = shutil.which(program, path=search)
+            finally:
+                if windows and env.get("PATHEXT") and env.get("PATHEXT") != os.environ.get("PATHEXT"):
+                    if old_pathext is None:
+                        os.environ.pop("PATHEXT", None)
+                    else:
+                        os.environ["PATHEXT"] = old_pathext
         if program is None:
             raise CommandLookupError(f"Komut bulunamadı: {argv[0]}; PATH'e eklenmiş mi?")
         program = path.abspath(program)

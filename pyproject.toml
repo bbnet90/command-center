@@ -25,7 +25,7 @@ Repository = "https://github.com/bbnet90/command-center"
 Issues = "https://github.com/bbnet90/command-center/issues"
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest", "pytest-asyncio"]
 
 [project.scripts]
 command-center = "command_center.cli:entrypoint"
@@ -36,6 +36,7 @@ where = ["src"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+asyncio_mode = "auto"
 
 [tool.setuptools.package-data]
 command_center = ["data/catalog.toml", "data/templates/*.tmpl"]
