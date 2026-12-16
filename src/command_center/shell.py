@@ -156,8 +156,9 @@ class PreferencesScreen(ModalScreen):
             return messages.text("prefs_ascii_bar"), f"‹ {'Açık' if self.app.ascii_progress else 'Kapalı'} ›"
         if row == "layout":
             return messages.text("prefs_layout"), f"‹ {'Açık' if self.app.four_column else 'Kapalı'} ›"
-        if row == "ascii_bar":
-            return messages.text("prefs_ascii_bar"), f"‹ {'Açık' if self.app.ascii_progress else 'Kapalı'} ›"
+        if row == "quit":
+            return messages.text("prefs_quit"), ""
+        raise ValueError(f"Unknown preferences row: {row}")
 
     def redraw(self):
         lines = [messages.text("prefs_title"), ""]
