@@ -28,7 +28,7 @@ from .text import clean
 from . import themes
 
 
-HINTS = "Tab odak · ←→ bölge · ↑↓ kaydır · wasd boyut · r yenile · [ ] taşı · t tema · o tercih · m modüller · q çık"
+HINTS = "Tab/Shift+Tab odak · ←/→ bölge · ↑/↓ kaydır · w/a/s/d boyut · r/R yenile · t tema · o tercih · m modüller · q çık"
 MIN_HEIGHT = 24
 MIN_WIDTH = 60
 COLUMNS = ("left", "middle", "right")
@@ -131,7 +131,7 @@ class LayoutScreen(ModalScreen):
 class PreferencesScreen(ModalScreen):
     """Centered preferences window (key `o`): theme, language, module layout, quit."""
 
-    ROWS = ("theme", "language", "layout", "ascii_bar", "quit")
+    ROWS = ("theme", "language", "layout", "four_column", "ascii_bar", "quit")
     BINDINGS = [("escape,o", "dismiss", "Kapat"), ("q", "app.quit", "Çık"),
                 ("up", "move(-1)", "Yukarı"), ("down", "move(1)", "Aşağı"),
                 ("left", "change(-1)", "Geri"), ("right", "change(1)", "İleri"),
@@ -152,10 +152,12 @@ class PreferencesScreen(ModalScreen):
             return messages.text("prefs_theme"), f"‹ {self.app.theme} ›"
         if row == "language":
             return messages.text("prefs_language"), f"‹ {messages.LANGUAGE_NAMES[messages.language()]} ›"
+        if row == "layout":
+            return messages.text("prefs_layout"), ""
+        if row == "four_column":
+            return messages.text("prefs_four_column"), f"‹ {'Açık' if self.app.four_column else 'Kapalı'} ›"
         if row == "ascii_bar":
             return messages.text("prefs_ascii_bar"), f"‹ {'Açık' if self.app.ascii_progress else 'Kapalı'} ›"
-        if row == "layout":
-            return messages.text("prefs_layout"), f"‹ {'Açık' if self.app.four_column else 'Kapalı'} ›"
         if row == "quit":
             return messages.text("prefs_quit"), ""
         raise ValueError(f"Unknown preferences row: {row}")
@@ -196,6 +198,11 @@ class PreferencesScreen(ModalScreen):
             await self.app.action_quit()
         elif row == "layout":
             self.app.push_screen(LayoutScreen())
+        elif row == "four_column":
+            self.app.four_column = not self.app.four_column
+            state.save(four_column=self.app.four_column)
+            self.app.base_screen.set_class(self.app.four_column, "four-column")
+            self.redraw()
         else:
             self.action_change(1)
 
@@ -544,9 +551,8 @@ class Dashboard(App):
         with Vertical(id="topbar"):
             yield Static(id="greeting")
         with Horizontal(id="main"):
-            if self.four_column:
-                with Vertical(id="far-left"):
-                    yield SideBlock("Ek sütun", "Boş.", sid="far-left-block")
+            with Vertical(id="far-left"):
+                yield SideBlock("Ek sütun", "Boş.", sid="far-left-block")
             with Vertical(id="left"):
                 yield from self.column_sections("left")
                 yield SideBlock("Sabitlenmiş modül", "Henüz modül tuturulmadı.Katalog için m.", sid="left-empty")
