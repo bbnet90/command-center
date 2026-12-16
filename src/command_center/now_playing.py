@@ -13,6 +13,8 @@ from typing import Optional
 from dbus_next.aio import MessageBus
 from dbus_next import BusType
 
+from . import state
+
 
 @dataclass
 class NowPlaying:
@@ -22,14 +24,14 @@ class NowPlaying:
     position_ms: int
     length_ms: int
 
-    def format_lines(self) -> list[str]:
+    def format_lines(self, ascii_mode: bool = False) -> list[str]:
         if not self.title:
             return ["şu an bir şey çalmıyor"]
 
         lines = [f"♪ {self.title}"]
         if self.artist:
             lines.append(f"   {self.artist}")
-        bar = format_progress_bar(self.position_ms, self.length_ms)
+        bar = format_progress_bar(self.position_ms, self.length_ms, ascii_mode=ascii_mode)
         if bar:
             lines.append(f"   {bar}")
         lines.append(f"   Uygulama: {self.app}")
@@ -69,12 +71,14 @@ def _parse_properties(text: str) -> dict[str, str]:
     return props
 
 
-def format_progress_bar(position_ms: int, length_ms: int, width: int = 18) -> str:
+def format_progress_bar(position_ms: int, length_ms: int, width: int = 18, ascii_mode: bool = False) -> str:
     """Unicode block karakterleriyle ilerleme çubuğu döndürür."""
     if length_ms <= 0:
-        return "░" * width  # Empty bar when no length info
+        return "░" * width if not ascii_mode else " " * width
     filled = int(width * position_ms / length_ms)
     filled = max(0, min(width, filled))
+    if ascii_mode:
+        return "=" * filled + " " * (width - filled)
     return "█" * filled + "░" * (width - filled)
 
 
@@ -238,4 +242,7 @@ def get_now_playing_lines() -> list[str]:
     if result is None:
         return ["şu an bir şey çalmıyor"]
 
-    return result.format_lines()
+    prefs = state.preferences()
+    ascii_mode = prefs.get("ascii_progress", False)
+
+    return result.format_lines(ascii_mode=ascii_mode)

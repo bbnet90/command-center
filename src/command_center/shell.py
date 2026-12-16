@@ -131,7 +131,7 @@ class LayoutScreen(ModalScreen):
 class PreferencesScreen(ModalScreen):
     """Centered preferences window (key `o`): theme, language, module layout, quit."""
 
-    ROWS = ("theme", "language", "layout", "ascii", "quit")
+    ROWS = ("theme", "language", "layout", "ascii_bar", "quit")
     BINDINGS = [("escape,o", "dismiss", "Kapat"), ("q", "app.quit", "Çık"),
                 ("up", "move(-1)", "Yukarı"), ("down", "move(1)", "Aşağı"),
                 ("left", "change(-1)", "Geri"), ("right", "change(1)", "İleri"),
@@ -152,11 +152,14 @@ class PreferencesScreen(ModalScreen):
             return messages.text("prefs_theme"), f"‹ {self.app.theme} ›"
         if row == "language":
             return messages.text("prefs_language"), f"‹ {messages.LANGUAGE_NAMES[messages.language()]} ›"
+        if row == "ascii_bar":
+            return messages.text("prefs_ascii_bar"), f"‹ {'Açık' if self.app.ascii_progress else 'Kapalı'} ›"
         if row == "layout":
-            return messages.text("prefs_layout"), "›"
-        if row == "ascii":
-            return messages.text("prefs_ascii"), f"‹ {'Açık' if self.app.four_column else 'Kapalı'} ›"
-        return messages.text("prefs_quit"), ""
+            self.app.four_column = not self.app.four_column
+            state.save(four_column=self.app.four_column)
+            self.app.base_screen.set_class(self.app.four_column, "four-column")
+            self.redraw()
+        if row == "ascii_bar":        return messages.text("prefs_quit"), ""
 
     def redraw(self):
         lines = [messages.text("prefs_title"), ""]
@@ -176,7 +179,11 @@ class PreferencesScreen(ModalScreen):
             self.app.step_theme(delta)
         elif row == "language":
             self.app.step_language(delta)
-        elif row == "ascii":
+        elif row == "ascii_bar":
+            self.app.ascii_progress = not self.app.ascii_progress
+            state.save(ascii_progress=self.app.ascii_progress)
+            self.redraw()
+        elif row == "four_column":
             self.app.four_column = not self.app.four_column
             state.save(four_column=self.app.four_column)
             self.app.base_screen.set_class(self.app.four_column, "four-column")

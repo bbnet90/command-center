@@ -26,6 +26,7 @@ TEXT: dict[str, dict[str, str]] = {
         "prefs_theme": "Tema",
         "prefs_language": "Dil",
         "prefs_layout": "Yerleşim",
+        "prefs_ascii_bar": "ASCII İlerleme Çubuğu",
         "prefs_quit": "Çıkış",
         "prefs_help": "↑↓ seç · Enter onayla",
 
