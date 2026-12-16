@@ -40,6 +40,12 @@ TEXT: dict[str, dict[str, str]] = {
         "open_missing": "Komut bulunamadı: {name}",
         "open_failed": "Komut açılamadı.",
         "open_unsupported": "Bu terminalde komut açılamıyor.",
+
+        # Now playing
+        "now_playing_title": "Şimdi çalıyor",
+        "now_playing_unknown": "şu an bir şey çalmıyor",
+        "now_playing_app": "Uygulama: {app}",
+        "time_unknown": "--:--",
     },
 }
 

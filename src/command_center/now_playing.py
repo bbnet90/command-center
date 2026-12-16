@@ -1,7 +1,7 @@
-"""System-wide audio capture via PulseAudio/PipeWire pactl.
+"""System-wide audio capture via MPRIS (D-Bus) and PulseAudio/PipeWire (pactl).
 
-Tüm sistem sesini (web tarayıcıları dahil) yakalar, çalan medya
-bağlantısının başlığını ve uygulama adını gösterir.
+MPRIS provides position/length for native players (Spotify, VLC, mpv, browsers with extension).
+pactl provides metadata only (no progress) for browsers without extension.
 """
 from __future__ import annotations
 
@@ -30,16 +30,12 @@ class NowPlaying:
         if self.artist:
             lines.append(f"   {self.artist}")
         bar = format_progress_bar(self.position_ms, self.length_ms)
-        if bar:
-            lines.append(f"   {bar}")
+        lines.append(f"   {bar}")
         lines.append(f"   Uygulama: {self.app}")
 
-        if self.length_ms > 0:
-            pos_min = self.position_ms // 60000000
-            pos_sec = (self.position_ms % 60000000) // 1000000
-            len_min = self.length_ms // 60000000
-            len_sec = (self.length_ms % 60000000) // 1000000
-            lines.append(f"   {pos_min}:{pos_sec:02d} / {len_min}:{len_sec:02d}")
+        pos = format_time(self.position_ms)
+        length = format_time(self.length_ms)
+        lines.append(f"   {pos} / {length}")
 
         return lines
 
@@ -70,16 +66,24 @@ def _parse_properties(text: str) -> dict[str, str]:
 
 
 def format_progress_bar(position_ms: int, length_ms: int, width: int = 20) -> str:
-    """ASCII ilerleme çubuğu. 20 karakter, her biri %5."""
+    """ASCII progress bar. 20 chars, each = 5%. '=' filled, '-' empty."""
     if length_ms <= 0:
-        return " " * width
+        return "[" + "-" * width + "]"
     filled = int(width * position_ms / length_ms)
     filled = max(0, min(width, filled))
-    return "=" * filled + " " * (width - filled)
+    return "[" + "=" * filled + "-" * (width - filled) + "]"
+
+
+def format_time(ms: int) -> str:
+    """Format microseconds as M:SS, or --:-- if unknown."""
+    if ms <= 0:
+        return "--:--"
+    total_sec = ms // 1000000
+    return f"{total_sec // 60}:{total_sec % 60:02d}"
 
 
 async def _get_mpris_info() -> Optional[NowPlaying]:
-    """MPRIS üzerinden oynatıcı bilgilerini al."""
+    """Get player info via MPRIS D-Bus. Prefers a player with status 'Playing'."""
     try:
         bus = await MessageBus(bus_type=BusType.SESSION).connect()
     except Exception:
@@ -100,17 +104,38 @@ async def _get_mpris_info() -> Optional[NowPlaying]:
     if not players:
         return None
 
-    # İlk MPRIS oynatıcısını seç (en eski)
-    player = players[0]
+    playing_player = None
+    first_player = None
+
+    for player in players:
+        try:
+            player_proxy = bus.get_proxy_object(
+                player,
+                "/org/mpris/MediaPlayer2",
+                await bus.introspect(player, "/org/mpris/MediaPlayer2"),
+            )
+            props_iface = player_proxy.get_interface("org.freedesktop.DBus.Properties")
+
+            status = await props_iface.call_get(
+                "org.mpris.MediaPlayer2.Player", "PlaybackStatus"
+            )
+            status_str = str(status.value)
+
+            if first_player is None:
+                first_player = (player, player_proxy, props_iface)
+            if status_str == "Playing":
+                playing_player = (player, player_proxy, props_iface)
+                break
+        except Exception:
+            continue
+
+    target = playing_player or first_player
+    if target is None:
+        return None
+
+    player, player_proxy, props_iface = target
 
     try:
-        player_proxy = bus.get_proxy_object(
-            player,
-            "/org/mpris/MediaPlayer2",
-            await bus.introspect(player, "/org/mpris/MediaPlayer2"),
-        )
-        props_iface = player_proxy.get_interface("org.freedesktop.DBus.Properties")
-
         metadata = await props_iface.call_get(
             "org.mpris.MediaPlayer2.Player", "Metadata"
         )
@@ -145,23 +170,45 @@ async def _get_mpris_info() -> Optional[NowPlaying]:
         return None
 
 
-def get_now_playing() -> Optional[NowPlaying]:
-    """Sistem genelinde çalan sesi döndürür (web tarayıcıları dahil)."""
-    # Önce MPRIS dene (Masaüstü oynatıcılar için)
+def _dbus_session_available() -> bool:
+    """Sync check if D-Bus session bus is reachable."""
     try:
-        result = asyncio.run(_get_mpris_info())
-        if result and result.title:
-            return result
+        result = subprocess.run(
+            ["dbus-send", "--session", "--dest=org.freedesktop.DBus",
+             "--type=method_call", "/org/freedesktop/DBus",
+             "org.freedesktop.DBus.ListNames"],
+            capture_output=True,
+            timeout=2,
+        )
+        return result.returncode == 0
     except Exception:
-        pass
+        return False
 
-    # MPRIS başarısız olursa PulseAudio/PipeWire pactl dene (Web tarayıcıları için)
+
+def get_now_playing() -> Optional[NowPlaying]:
+    """Return currently playing media system-wide. Prefers MPRIS (with progress), falls back to pactl (metadata only)."""
+    # Try MPRIS first (native players, browsers with extension)
+    # Only attempt if D-Bus session bus is available
+    if _dbus_session_available():
+        # Check for running event loop BEFORE creating coroutine
+        # to avoid "coroutine never awaited" warning when asyncio.run fails
+        try:
+            asyncio.get_running_loop()
+            # Running in existing loop (tests) - skip MPRIS to avoid warning
+            pass
+        except RuntimeError:
+            # No running loop - safe to create and await coroutine
+            try:
+                return asyncio.run(_get_mpris_info())
+            except Exception:
+                pass
+
+    # Fallback to pactl (browsers without extension - metadata only, no progress)
     try:
         output = _run_pactl(["list", "sink-inputs"])
     except (RuntimeError, FileNotFoundError, subprocess.TimeoutExpired):
         return None
 
-    # Pactl output is split into blocks per sink-input.
     blocks = []
     current_block: list[str] = []
     for line in output.splitlines():
@@ -176,7 +223,26 @@ def get_now_playing() -> Optional[NowPlaying]:
 
     best: Optional[NowPlaying] = None
 
-    # Sistem sesleri / dummy cihazlar için bilinen uygulama isimleri
+    # Fallback to pactl (browsers without extension - metadata only, no progress)
+    try:
+        output = _run_pactl(["list", "sink-inputs"])
+    except (RuntimeError, FileNotFoundError, subprocess.TimeoutExpired):
+        return None
+
+    blocks = []
+    current_block: list[str] = []
+    for line in output.splitlines():
+        if line.startswith("Alıcı Girişi #") or line.startswith("Sink Input #"):
+            if current_block:
+                blocks.append("\n".join(current_block))
+            current_block = [line]
+        elif current_block:
+            current_block.append(line)
+    if current_block:
+        blocks.append("\n".join(current_block))
+
+    best: Optional[NowPlaying] = None
+
     SYSTEM_APPS = {
         "speech-dispatcher-dummy",
         "speech-dispatcher",
@@ -190,18 +256,11 @@ def get_now_playing() -> Optional[NowPlaying]:
     for block in blocks:
         props = _parse_properties(block)
 
-        # Skip muted or corked inputs
-        if props.get("pulse.corked") == "true":
-            continue
-        if props.get("stream.is-live") == "false":
-            continue
-
         application_name = props.get("application.name", "")
         media_name = props.get("media.name", "")
         media_title = props.get("media.title", "")
         media_artist = props.get("media.artist", "")
 
-        # Skip system sounds / dummy / empty
         app_lower = application_name.lower()
         if app_lower in SYSTEM_APPS:
             continue
@@ -211,7 +270,6 @@ def get_now_playing() -> Optional[NowPlaying]:
         title = media_title or media_name or application_name
         artist = media_artist or ""
 
-        # Prefer inputs with real media metadata over generic "playback"
         if media_name == "playback" and not media_title and not media_artist:
             if best is not None and best.title != "playback":
                 continue
@@ -224,7 +282,6 @@ def get_now_playing() -> Optional[NowPlaying]:
             length_ms=0,
         )
 
-        # Prefer inputs that have real title info
         if best is None or (media_title and not best.title):
             best = candidate
         elif best is None:

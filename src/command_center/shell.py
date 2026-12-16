@@ -368,25 +368,29 @@ class SideBlock(Static):
 
 
 class NowPlayingBlock(SideBlock):
-    """Right-column block that shows the currently playing MPRIS track."""
+    """Right-column block that shows the currently playing track with progress."""
 
     def __init__(self):
-        super().__init__("Şimdi çalıyor", "Henüz bağlı değil.")
+        super().__init__("Şimdi çalıyor", "[--------------------]  --:-- / --:--")
         self._refresh_task = None
 
     async def on_mount(self):
         SideBlock.on_mount(self)
+        await self._refresh()
         self._refresh_task = asyncio.create_task(self._refresh_loop())
 
     async def _refresh_loop(self):
         while True:
-            try:
-                lines = get_now_playing_lines()
-                text = "\n".join(lines)
-                self.update(Text(text))
-            except Exception:
-                self.update(Text("şu an bir şey çalmıyor"))
-            await asyncio.sleep(5)
+            await asyncio.sleep(1)
+            await self._refresh()
+
+    async def _refresh(self):
+        try:
+            lines = get_now_playing_lines()
+            text = "\n".join(lines)
+            self.update(Text(text))
+        except Exception:
+            self.update(Text("[!!!!!!!!!!!!!!!!!!!!]"))
 
 
 class PanelBody(VerticalScroll):
