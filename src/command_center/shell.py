@@ -155,11 +155,9 @@ class PreferencesScreen(ModalScreen):
         if row == "ascii_bar":
             return messages.text("prefs_ascii_bar"), f"‹ {'Açık' if self.app.ascii_progress else 'Kapalı'} ›"
         if row == "layout":
-            self.app.four_column = not self.app.four_column
-            state.save(four_column=self.app.four_column)
-            self.app.base_screen.set_class(self.app.four_column, "four-column")
-            self.redraw()
-        if row == "ascii_bar":        return messages.text("prefs_quit"), ""
+            return messages.text("prefs_layout"), f"‹ {'Açık' if self.app.four_column else 'Kapalı'} ›"
+        if row == "ascii_bar":
+            return messages.text("prefs_ascii_bar"), f"‹ {'Açık' if self.app.ascii_progress else 'Kapalı'} ›"
 
     def redraw(self):
         lines = [messages.text("prefs_title"), ""]
@@ -472,6 +470,7 @@ class Dashboard(App):
             selected_theme = themes.DEFAULT_THEME
         self.theme = selected_theme
         self.four_column = bool(saved.get("four_column", False))
+        self.ascii_progress = bool(saved.get("ascii_progress", False))
         self.sections = self.make_sections(order, saved)
 
     def placements(self, saved=None):
