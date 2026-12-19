@@ -18,7 +18,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Static
 
 from . import messages, state
-from .now_playing import get_now_playing_lines
+from .now_playing import get_now_playing_lines, get_now_playing_async
 from .command_panels import CommandLookupError, Processes, resolve_command
 from .config import read_order, refresh_interval, settings
 from .package_process import PackageProcess
@@ -392,7 +392,8 @@ class NowPlayingBlock(SideBlock):
 
     async def _refresh(self):
         try:
-            lines = get_now_playing_lines()
+            result = await get_now_playing_async()
+            lines = result.format_lines() if result else ["şu an bir şey çalmıyor"]
             text = "\n".join(lines)
             self.update(Text(text))
         except Exception:

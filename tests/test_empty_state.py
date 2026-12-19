@@ -16,6 +16,10 @@ def hint(app):
 def test_no_modules_points_to_the_catalog(monkeypatch):
     setup(monkeypatch, [])
 
+    # Mock MPRIS to avoid network calls
+    import command_center.now_playing as now_playing_module
+    monkeypatch.setattr(now_playing_module, "_get_mpris_info", lambda: None)
+
     async def exercise():
         app = Dashboard()
         async with app.run_test() as pilot:
@@ -34,6 +38,10 @@ def test_hidden_panels_point_to_the_config(monkeypatch):
     setup(monkeypatch, [entry("a", lambda: {"title": "A", "lines": ["x"]})])
     (config_dir() / "config.toml").write_text("catalog_refresh=false\npanels=[]")
 
+    # Mock MPRIS to avoid network calls
+    import command_center.now_playing as now_playing_module
+    monkeypatch.setattr(now_playing_module, "_get_mpris_info", lambda: None)
+
     async def exercise():
         app = Dashboard()
         async with app.run_test() as pilot:
@@ -47,6 +55,10 @@ def test_hidden_panels_point_to_the_config(monkeypatch):
 
 def test_hint_is_hidden_when_a_panel_is_visible(monkeypatch):
     setup(monkeypatch, [entry("a", lambda: {"title": "A", "lines": ["x"]})])
+
+    # Mock MPRIS to avoid network calls
+    import command_center.now_playing as now_playing_module
+    monkeypatch.setattr(now_playing_module, "_get_mpris_info", lambda: None)
 
     async def exercise():
         app = Dashboard()

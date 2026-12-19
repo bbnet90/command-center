@@ -21,8 +21,8 @@ class NowPlaying:
     title: str
     artist: str
     app: str
-    position_ms: int
-    length_ms: int
+    position_us: int
+    length_us: int
 
     def format_lines(self) -> list[str]:
         if not self.title:
@@ -31,12 +31,12 @@ class NowPlaying:
         lines = [f"♪ {self.title}"]
         if self.artist:
             lines.append(f"   {self.artist}")
-        bar = format_progress_bar(self.position_ms, self.length_ms)
+        bar = format_progress_bar(self.position_us, self.length_us)
         lines.append(f"   {bar}")
         lines.append(f"   Uygulama: {self.app}")
 
-        pos = format_time(self.position_ms)
-        length = format_time(self.length_ms)
+        pos = format_time(self.position_us)
+        length = format_time(self.length_us)
         lines.append(f"   {pos} / {length}")
 
         return lines
@@ -71,20 +71,20 @@ def _parse_properties(text: str) -> dict[str, str]:
     return props
 
 
-def format_progress_bar(position_ms: int, length_ms: int, width: int = 20) -> str:
-    """ASCII progress bar. 20 chars, each = 5%. '=' filled, '-' empty."""
-    if length_ms <= 0:
+def format_progress_bar(position_us: int, length_us: int, width: int = 20) -> str:
+    """ASCII progress bar. 20 chars, each = 5%. '=' filled, '-' empty. Values in microseconds."""
+    if length_us <= 0:
         return "[" + "-" * width + "]"
-    filled = int(width * position_ms / length_ms)
+    filled = int(width * position_us / length_us)
     filled = max(0, min(width, filled))
     return "[" + "=" * filled + "-" * (width - filled) + "]"
 
 
-def format_time(ms: int) -> str:
+def format_time(us: int) -> str:
     """Format microseconds as M:SS, or --:-- if unknown."""
-    if ms <= 0:
+    if us <= 0:
         return "--:--"
-    total_sec = ms // 1000000
+    total_sec = us // 1000000
     return f"{total_sec // 60}:{total_sec % 60:02d}"
 
 
@@ -165,10 +165,8 @@ async def _get_mpris_info() -> Optional[NowPlaying]:
         artist = artist_meta.value[0] if artist_meta and artist_meta.value else ""
         length_us = meta.get("mpris:length").value if meta.get("mpris:length") else 0
 
-        title = str(title)
-        artist = str(artist)
-        position_ms = int(position.value)
-        length_ms = int(length_us)
+        position_us = int(position.value)
+        length_us = int(length_us)
 
         app = player.replace("org.mpris.MediaPlayer2.", "")
 
@@ -176,8 +174,8 @@ async def _get_mpris_info() -> Optional[NowPlaying]:
             title=title,
             artist=artist,
             app=app,
-            position_ms=position_ms,
-            length_ms=length_ms,
+            position_us=position_us,
+            length_us=length_us,
         )
     except Exception:
         return None
@@ -199,26 +197,8 @@ def _dbus_session_available() -> bool:
 
 
 def get_now_playing() -> Optional[NowPlaying]:
-    """Return currently playing media system-wide. Prefers MPRIS (with progress), falls back to pactl (metadata only)."""
-    # Only attempt MPRIS on Linux
-    if sys.platform.startswith("linux"):
-        # Try MPRIS first (native players, browsers with extension)
-        # Only attempt if D-Bus session bus is available
-        if _dbus_session_available():
-            # Check for running event loop BEFORE creating coroutine
-            # to avoid "coroutine never awaited" warning when asyncio.run fails
-            try:
-                asyncio.get_running_loop()
-                # Running in existing loop (tests) - skip MPRIS to avoid warning
-                pass
-            except RuntimeError:
-                # No running loop - safe to create and await coroutine
-                try:
-                    return asyncio.run(_get_mpris_info())
-                except Exception:
-                    pass
-
-    # Fallback to pactl (browsers without extension - metadata only, no progress)
+    """Return currently playing media system-wide. Sync fallback using pactl only (metadata only)."""
+    # Sync fallback using pactl (metadata only, no progress)
     try:
         output = _run_pactl(["list", "sink-inputs"])
     except (RuntimeError, FileNotFoundError, subprocess.TimeoutExpired):
@@ -273,8 +253,8 @@ def get_now_playing() -> Optional[NowPlaying]:
             title=title,
             artist=artist,
             app=application_name or "Bilinmiyor",
-            position_ms=0,
-            length_ms=0,
+            position_us=0,
+            length_us=0,
         )
 
         if best is None or (media_title and not best.title):
@@ -283,6 +263,117 @@ def get_now_playing() -> Optional[NowPlaying]:
             best = candidate
 
     return best
+
+
+def _parse_pactl_output(output: str) -> Optional[NowPlaying]:
+    """Parse pactl output and return NowPlaying object with metadata only (no progress)."""
+    blocks = []
+    current_block: list[str] = []
+    for line in output.splitlines():
+        if line.startswith("Alıcı Girişi #") or line.startswith("Sink Input #"):
+            if current_block:
+                blocks.append("\n".join(current_block))
+            current_block = [line]
+        elif current_block:
+            current_block.append(line)
+    if current_block:
+        blocks.append("\n".join(current_block))
+
+    best: Optional[NowPlaying] = None
+
+    SYSTEM_APPS = {
+        "speech-dispatcher-dummy",
+        "speech-dispatcher",
+        "pulseaudio",
+        "pipewire",
+        "system sounds",
+        "system-ready",
+        "system-alert",
+    }
+
+    for block in blocks:
+        props = _parse_properties(block)
+
+        application_name = props.get("application.name", "")
+        media_name = props.get("media.name", "")
+        media_title = props.get("media.title", "")
+        media_artist = props.get("media.artist", "")
+
+        app_lower = application_name.lower()
+        if app_lower in SYSTEM_APPS:
+            continue
+        if not media_name and not media_title and not application_name:
+            continue
+
+        title = media_title or media_name or application_name
+        artist = media_artist or ""
+
+        if media_name == "playback" and not media_title and not media_artist:
+            if best is not None and best.title != "playback":
+                continue
+
+        candidate = NowPlaying(
+            title=title,
+            artist=artist,
+            app=application_name or "Bilinmiyor",
+            position_us=0,
+            length_us=0,
+        )
+
+        if best is None or (media_title and not best.title):
+            best = candidate
+        elif best is None:
+            best = candidate
+
+    return best
+
+
+async def get_now_playing_async() -> Optional[NowPlaying]:
+    """Return currently playing media system-wide. Async version with MPRIS support on Linux."""
+    # Only attempt MPRIS on Linux
+    if not sys.platform.startswith("linux"):
+        # Not on Linux - use pactl fallback
+        try:
+            output = await asyncio.to_thread(_run_pactl, ["list", "sink-inputs"])
+        except (RuntimeError, FileNotFoundError, subprocess.TimeoutExpired):
+            return None
+        return _parse_pactl_output(output)
+
+    # Check if D-Bus session bus is available
+    try:
+        available = await asyncio.to_thread(_dbus_session_available)
+    except Exception:
+        return None
+
+    if not available:
+        # No session bus, fall back to pactl
+        try:
+            output = await asyncio.to_thread(_run_pactl, ["list", "sink-inputs"])
+        except (RuntimeError, FileNotFoundError, subprocess.TimeoutExpired):
+            return None
+        return _parse_pactl_output(output)
+
+    # Try MPRIS with timeout
+    try:
+        result = await asyncio.wait_for(_get_mpris_info(), timeout=3.0)
+        if result:
+            return result
+    except asyncio.TimeoutError:
+        pass  # Timeout - fall back to pactl
+    except Exception:
+        pass
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        pass
+
+    # MPRIS failed or timed out, fall back to pactl
+    try:
+        output = await asyncio.to_thread(_run_pactl, ["list", "sink-inputs"])
+    except (RuntimeError, FileNotFoundError, subprocess.TimeoutExpired):
+        return None
+
+    return _parse_pactl_output(output)
 
 
 def get_now_playing_lines() -> list[str]:
