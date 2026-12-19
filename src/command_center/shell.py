@@ -553,7 +553,7 @@ class Dashboard(App):
                 yield SideBlock("Ek sütun", "Boş.", id="far-left-block")
             with Vertical(id="left"):
                 yield from self.column_sections("left")
-                yield SideBlock("Sabitlenmiş modül", "Henüz modül tuturulmadı.\nKatalog için m.", id="left-empty")
+                yield SideBlock("Sabitlenmiş modül", "Henüz modül tutturulmadı. Katalog için m.", id="left-empty")
             with PanelBody(id="middle", can_focus=False):
                 yield Static(id="empty")
                 with Container(id="sections"):
@@ -591,7 +591,8 @@ class Dashboard(App):
             section.reload()
 
     def update_placeholders(self):
-        self.base_screen.query_one("#left-empty").display = not self.column_sections("left")
+        has_left = bool(self.column_sections("left"))
+        self.base_screen.query_one("#left-empty").display = not has_left
 
     def update_empty(self):
         hint = self.base_screen.query_one("#empty", Static)

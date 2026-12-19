@@ -8,7 +8,7 @@ This document defines the dashboard layout, sizing, persistence, and reserved-ke
 | --- | --- |
 | **Top bar** | The fixed horizontal area at the top of the dashboard. It remains visible and contains the preferences entry point and spacing area. |
 | **Column** | A vertical region in the main area. The dashboard has three required columns and may have one optional extra column. |
-| **Side column** | Either the left or right column. It can contain one or more pinned modules; an empty side column displays the catalog. |
+| **Side column** | Either the left or right column. It can contain one or more pinned modules; an empty side column shows the placeholder "Henüz modül tutturulmadı. Katalog için m." instead of the catalog. |
 | **Middle column** | The required center column. It displays modules as an ordered vertical list. Its entries are not individually resized. |
 | **Extra column** | The optional fourth column. When enabled, it is placed at the far left, before the left, middle, and right columns. It behaves like a side column. |
 | **Module** | A dashboard feature or panel identified by a module ID and displayed in the layout. |
@@ -47,7 +47,7 @@ The left and right columns, plus the optional extra column, are side-column regi
 
 Pinned modules are stacked vertically. Each pinned module has a height ratio, and the height ratios for all pinned modules in one occupied column must sum to **1.0**. The ratios describe the allocation of that column's available height, not the module's content length.
 
-An empty side or extra column displays the module catalog. Enabling the extra column adds it at the far left; disabling it removes that column from the active layout.
+An empty side or extra column shows the placeholder "Henüz modül tutturulmadı. Katalog için m." instead of the module catalog. Enabling the extra column adds it at the far left; disabling it removes that column from the active layout.
 
 Pinned modules can be moved between the left, right, and extra columns. The extra column is a valid destination only while it is enabled. The middle column remains the separate ordered-list area described above.
 

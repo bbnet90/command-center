@@ -6,12 +6,14 @@ pactl provides metadata only (no progress) for browsers without extension.
 from __future__ import annotations
 
 import asyncio
+import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
 from typing import Optional
 
-from dbus_next.aio import MessageBus
-from dbus_next import BusType
+# Platform check at module level
+_IS_LINUX = sys.platform.startswith("linux")
 
 
 @dataclass
@@ -41,6 +43,10 @@ class NowPlaying:
 
 
 def _run_pactl(args: list[str]) -> str:
+    # Check if pactl is available before running
+    if shutil.which("pactl") is None:
+        raise FileNotFoundError("pactl not found in PATH")
+
     result = subprocess.run(
         ["pactl"] + args,
         capture_output=True,
@@ -84,6 +90,13 @@ def format_time(ms: int) -> str:
 
 async def _get_mpris_info() -> Optional[NowPlaying]:
     """Get player info via MPRIS D-Bus. Prefers a player with status 'Playing'."""
+    # Lazy imports to avoid hard dependency on dbus_next
+    try:
+        from dbus_next.aio import MessageBus
+        from dbus_next import BusType
+    except ImportError:
+        return None
+
     try:
         bus = await MessageBus(bus_type=BusType.SESSION).connect()
     except Exception:
@@ -187,41 +200,23 @@ def _dbus_session_available() -> bool:
 
 def get_now_playing() -> Optional[NowPlaying]:
     """Return currently playing media system-wide. Prefers MPRIS (with progress), falls back to pactl (metadata only)."""
-    # Try MPRIS first (native players, browsers with extension)
-    # Only attempt if D-Bus session bus is available
-    if _dbus_session_available():
-        # Check for running event loop BEFORE creating coroutine
-        # to avoid "coroutine never awaited" warning when asyncio.run fails
-        try:
-            asyncio.get_running_loop()
-            # Running in existing loop (tests) - skip MPRIS to avoid warning
-            pass
-        except RuntimeError:
-            # No running loop - safe to create and await coroutine
+    # Only attempt MPRIS on Linux
+    if sys.platform.startswith("linux"):
+        # Try MPRIS first (native players, browsers with extension)
+        # Only attempt if D-Bus session bus is available
+        if _dbus_session_available():
+            # Check for running event loop BEFORE creating coroutine
+            # to avoid "coroutine never awaited" warning when asyncio.run fails
             try:
-                return asyncio.run(_get_mpris_info())
-            except Exception:
+                asyncio.get_running_loop()
+                # Running in existing loop (tests) - skip MPRIS to avoid warning
                 pass
-
-    # Fallback to pactl (browsers without extension - metadata only, no progress)
-    try:
-        output = _run_pactl(["list", "sink-inputs"])
-    except (RuntimeError, FileNotFoundError, subprocess.TimeoutExpired):
-        return None
-
-    blocks = []
-    current_block: list[str] = []
-    for line in output.splitlines():
-        if line.startswith("Alıcı Girişi #") or line.startswith("Sink Input #"):
-            if current_block:
-                blocks.append("\n".join(current_block))
-            current_block = [line]
-        elif current_block:
-            current_block.append(line)
-    if current_block:
-        blocks.append("\n".join(current_block))
-
-    best: Optional[NowPlaying] = None
+            except RuntimeError:
+                # No running loop - safe to create and await coroutine
+                try:
+                    return asyncio.run(_get_mpris_info())
+                except Exception:
+                    pass
 
     # Fallback to pactl (browsers without extension - metadata only, no progress)
     try:

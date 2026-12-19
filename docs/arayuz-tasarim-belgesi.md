@@ -17,7 +17,7 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
 **Yan sütunlar (sol, sağ, opsiyonel 4. sütun):**
 - Bir veya daha fazla modül tutturulabilir.
 - Tutturulan modüller arasındaki yükseklik oranı ayarlanabilir.
-- Boş kalan sütunda katalog gösterilir.
+- Boş kalan sütunda "Henüz modül tutturulmadı. Katalog için m." ipucu gösterilir.
 - Opsiyonel 4. sütun da diğer yan sütunlar gibi davranır.
 
 **Orta sütun (özel):**
