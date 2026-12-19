@@ -131,7 +131,7 @@ class LayoutScreen(ModalScreen):
 class PreferencesScreen(ModalScreen):
     """Centered preferences window (key `o`): theme, language, module layout, quit."""
 
-    ROWS = ("theme", "language", "layout", "four_column", "ascii_bar", "quit")
+    ROWS = ("theme", "language", "layout", "four_column", "quit")
     BINDINGS = [("escape,o", "dismiss", "Kapat"), ("q", "app.quit", "Çık"),
                 ("up", "move(-1)", "Yukarı"), ("down", "move(1)", "Aşağı"),
                 ("left", "change(-1)", "Geri"), ("right", "change(1)", "İleri"),
@@ -156,8 +156,6 @@ class PreferencesScreen(ModalScreen):
             return messages.text("prefs_layout"), ""
         if row == "four_column":
             return messages.text("prefs_four_column"), f"‹ {'Açık' if self.app.four_column else 'Kapalı'} ›"
-        if row == "ascii_bar":
-            return messages.text("prefs_ascii_bar"), f"‹ {'Açık' if self.app.ascii_progress else 'Kapalı'} ›"
         if row == "quit":
             return messages.text("prefs_quit"), ""
         raise ValueError(f"Unknown preferences row: {row}")
@@ -180,10 +178,6 @@ class PreferencesScreen(ModalScreen):
             self.app.step_theme(delta)
         elif row == "language":
             self.app.step_language(delta)
-        elif row == "ascii_bar":
-            self.app.ascii_progress = not self.app.ascii_progress
-            state.save(ascii_progress=self.app.ascii_progress)
-            self.redraw()
         elif row == "four_column":
             self.app.four_column = not self.app.four_column
             state.save(four_column=self.app.four_column)
@@ -481,7 +475,6 @@ class Dashboard(App):
             selected_theme = themes.DEFAULT_THEME
         self.theme = selected_theme
         self.four_column = bool(saved.get("four_column", False))
-        self.ascii_progress = bool(saved.get("ascii_progress", False))
         self.sections = self.make_sections(order, saved)
 
     def placements(self, saved=None):

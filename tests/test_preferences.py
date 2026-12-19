@@ -56,7 +56,7 @@ def test_arrows_stay_inside_window_and_wrap(monkeypatch):
         async with app.run_test() as p:
             before = app.focused
             await p.press("o", "up")
-            assert app.screen.index == 5  # wrap to quit (last row)
+            assert app.screen.index == 4  # wrap to quit (last row)
             await p.press("down")
             assert app.screen.index == 0
             await p.press("escape")
@@ -70,8 +70,8 @@ def test_quit_row_exits_without_confirmation(monkeypatch):
     async def exercise():
         app = Dashboard()
         async with app.run_test() as p:
-            # quit is now at index 5 (theme, language, layout, four_column, ascii_bar, quit)
-            await p.press("o", "down", "down", "down", "down", "down", "enter")
+            # quit is now at index 4 (theme, language, layout, four_column, quit)
+            await p.press("o", "down", "down", "down", "down", "enter")
             await p.pause()
         assert app.shutdown_started
     asyncio.run(exercise())
