@@ -67,10 +67,12 @@ def _entry(row: dict, origin: str) -> Module:
     installer = row.get("installer")
     digest, executable, variable = (row.get(k) for k in ("sha256", "executable", "data_file_env"))
     if installer is not None:
-        if installer != "npm-tarball" or kind != "command" or ref is not None:
+        if installer not in ("npm-tarball", "pip-wheel") or kind != "command" or ref is not None:
             raise ValueError("installer, kind veya ref geçersiz")
-        if not re.fullmatch(r"https://github[.]com/[\w.-]+/[\w.-]+/releases/download/[\w.-]+/[\w.-]+[.]tgz",
-                            source, re.ASCII):
+        extension = "tgz" if installer == "npm-tarball" else "whl"
+        if not re.fullmatch(
+                rf"https://github[.]com/[\w.-]+/[\w.-]+/releases/download/[\w.-]+/[\w.-]+[.]{extension}",
+                source, re.ASCII):
             raise ValueError("kaynak HTTPS GitHub release adresi olmalı")
         if not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest):
             raise ValueError("sha256 64 küçük onaltılık karakter olmalı")
