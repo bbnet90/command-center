@@ -18,6 +18,8 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
 - Bir veya daha fazla modül tutturulabilir.
 - Tutturulan modüller arasındaki yükseklik oranı ayarlanabilir.
 - Boş kalan sütunda "Henüz modül tutturulmadı. Katalog için m." ipucu gösterilir.
+- Modül bir liste sağlıyorsa, yan sütunlarda liste satırları gösterilir; aksi halde blok satırları gösterilir.
+- Boş liste olduğunda "Gösterilecek bir şey yok." mesajı gösterilir.
 - Opsiyonel 4. sütun da diğer yan sütunlar gibi davranır.
 
 **Orta sütun (özel):**

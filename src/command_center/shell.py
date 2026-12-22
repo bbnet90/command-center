@@ -254,7 +254,13 @@ class Section(VerticalScroll):
         if self.is_mounted:
             self.app.update_hints()
             width = self.scrollable_content_region.width
-            lines = list_lines(self.items, width) if self.items else self.rows
+            # Middle column always shows block lines; side columns show list if available, else block lines
+            if self.column == "middle":
+                lines = self.rows
+            elif self.items is not None:
+                lines = list_lines(self.items, width)
+            else:
+                lines = self.rows
             self.query_one(Static).update(clipped(lines, width))
 
     def reload(self):
@@ -311,11 +317,18 @@ class Section(VerticalScroll):
             if event.data is not None:
                 self.items = items
             self.caption = clean(data["title"])
-            self.rows = data["lines"] or [messages.text("empty")]
-            if self.items is not None and not self.items:
-                self.rows = [messages.text("empty")]
-            self.app.clock()
-            self.redraw()
+            # Middle column always shows block lines; side columns show list if available, else empty message or block lines
+            if self.column == "middle":
+                self.rows = data["lines"] or [messages.text("empty")]
+            elif self.items is not None:
+                if self.items:
+                    self.rows = [messages.text("empty")]
+                else:
+                    self.rows = data["lines"] or [messages.text("empty")]
+            else:
+                self.rows = data["lines"] or [messages.text("empty")]
+        self.app.clock()
+        self.redraw()
 
     async def action_open_panel(self):
         argv = (self.data or {}).get("open")

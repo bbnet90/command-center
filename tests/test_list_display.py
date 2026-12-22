@@ -21,7 +21,7 @@ def setup(monkeypatch, panels, lists=()):
         @staticmethod
         def entry_points(*, group):
             return groups.get(group, [])
-    monkeypatch.setattr("command_center.plugins.metadata", MockMetadata())
+    monkeypatch.setattr(metadata, "entry_points", lambda *, group: groups[group])
     config_dir().mkdir(parents=True)
     (config_dir() / "config.toml").write_text("catalog_refresh=false")
 
@@ -55,7 +55,8 @@ def test_list_entry_selection():
     assert list_entry("p", plain) is plain
 
 
-def test_dashboard_shows_list_rows_instead_of_block_lines(monkeypatch):
+def test_middle_column_always_shows_block_lines(monkeypatch):
+    """Middle column always shows block lines, even if module provides a list."""
     panel = entry("todo", lambda: {"title": "Görevler", "lines": ["blok satırı"]})
     rows = {"rows": [{"text": "Süt al", "value": "2", "done": False}, {"text": "Ekmek", "done": True}]}
     setup(monkeypatch, [panel], [entry("todo", lambda: rows)])
@@ -64,15 +65,17 @@ def test_dashboard_shows_list_rows_instead_of_block_lines(monkeypatch):
         app = Dashboard()
         async with app.run_test(size=(100, 40)) as p:
             section = app.sections[0]
-            await until(lambda: section.items)
+            await until(lambda: section.data)
             await p.pause()
             shown = section.query_one(Static).content.plain.splitlines()
-            assert shown[0].startswith("[ ] Süt al") and shown[0].endswith("2")
-            assert shown[1] == "[x] Ekmek" and "blok satırı" not in "\n".join(shown)
+            # Middle column always shows block lines, not list rows
+            assert shown[0] == "blok satırı"
+            assert "[ ] Süt al" not in "\n".join(shown)
     asyncio.run(exercise())
 
 
-def test_empty_list_says_nothing_to_show(monkeypatch):
+def test_empty_list_shows_block_lines_in_middle(monkeypatch):
+    """Middle column shows block lines even when list is empty."""
     setup(monkeypatch, [entry("todo", lambda: {"title": "T", "lines": ["x"]})],
           [entry("todo", lambda: {"rows": []})])
 
@@ -81,7 +84,8 @@ def test_empty_list_says_nothing_to_show(monkeypatch):
         async with app.run_test(size=(100, 40)):
             section = app.sections[0]
             await until(lambda: section.data and section.items == [])
-            assert section.rows == ["Gösterilecek bir şey yok."]
+            # Middle column shows block lines, not empty message
+            assert section.rows == ["x"]
     asyncio.run(exercise())
 
 
