@@ -254,10 +254,8 @@ class Section(VerticalScroll):
         if self.is_mounted:
             self.app.update_hints()
             width = self.scrollable_content_region.width
-            # Middle column always shows block lines; side columns show list if available, else block lines
-            if self.column == "middle":
-                lines = self.rows
-            elif self.items is not None:
+            # Side columns show list rows; the middle column, and an empty or missing list, show self.rows.
+            if self.column != "middle" and self.items:
                 lines = list_lines(self.items, width)
             else:
                 lines = self.rows
@@ -317,14 +315,9 @@ class Section(VerticalScroll):
             if event.data is not None:
                 self.items = items
             self.caption = clean(data["title"])
-            # Middle column always shows block lines; side columns show list if available, else empty message or block lines
-            if self.column == "middle":
-                self.rows = data["lines"] or [messages.text("empty")]
-            elif self.items is not None:
-                if self.items:
-                    self.rows = [messages.text("empty")]
-                else:
-                    self.rows = data["lines"] or [messages.text("empty")]
+            # An empty list in a side column says so, even if the module also has block lines.
+            if self.column != "middle" and self.items == []:
+                self.rows = [messages.text("empty")]
             else:
                 self.rows = data["lines"] or [messages.text("empty")]
         self.app.clock()
