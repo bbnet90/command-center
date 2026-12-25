@@ -340,7 +340,8 @@ class Section(VerticalScroll):
                 # Leave the context normally so the terminal is always restored.
                 try:
                     if getattr(self.entry, "managed", False):
-                        await self.app.open_runner(self.entry.opening, env=self.entry.env)
+                        where = {"cwd": self.entry.cwd} if self.entry.cwd else {}
+                        await self.app.open_runner(self.entry.opening, env=self.entry.env, **where)
                     else:
                         await self.app.open_runner(argv)
                 except CommandLookupError as exc:
@@ -713,8 +714,8 @@ class Dashboard(App):
             section.reload()
         self.clock()
 
-    async def run_open(self, argv, *, env=None):
-        proc = await asyncio.create_subprocess_exec(*resolve_command(argv, env), env=env)
+    async def run_open(self, argv, *, env=None, cwd=None):
+        proc = await asyncio.create_subprocess_exec(*resolve_command(argv, env), env=env, cwd=cwd)
         self.open_child = proc
         try:
             await proc.wait()

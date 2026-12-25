@@ -73,7 +73,7 @@ def sign(args) -> int:
     sequence = (metadata(original)[0] or 0) + 1
     expires = date.today() + timedelta(days=args.days)
     data = with_header(original.decode("utf-8"), sequence, expires).encode()
-    modules, dropped = parse(data)
+    modules, dropped = parse(data, "remote")
     if not modules or dropped:
         raise SystemExit(f"Katalogda geçersiz girdi var ({dropped}); imzalamadım")
     signature = signing.signature_line(raw_public(key), key.sign(data))
