@@ -9,11 +9,17 @@ import asyncio
 import shutil
 import subprocess
 import sys
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import Optional
 
 # Platform check at module level
 _IS_LINUX = sys.platform.startswith("linux")
+
+_MPRIS_TIMEOUT = 3.0
+# One session-bus connection, reused across refreshes, and the event loop that owns it.
+_bus = None
+_bus_loop = None
 
 
 @dataclass
@@ -88,6 +94,57 @@ def format_time(us: int) -> str:
     return f"{total_sec // 60}:{total_sec % 60:02d}"
 
 
+def _close_bus(bus) -> None:
+    """Disconnect and release the descriptor.
+
+    dbus_next's disconnect() only shuts the socket down and leaves closing it to
+    the garbage collector.
+    """
+    with suppress(Exception):
+        bus.disconnect()
+    # A dropped connection leaves its error here; read it so asyncio does not print it.
+    lost = getattr(bus, "_disconnect_future", None)
+    if lost is not None and lost.done() and not lost.cancelled():
+        lost.exception()
+    sock = getattr(bus, "_sock", None)
+    if sock is None:
+        return
+    loop = getattr(bus, "_loop", None)
+    fd = sock.fileno()
+    if fd != -1 and loop is not None and not loop.is_closed():
+        loop.remove_reader(fd)
+        loop.remove_writer(fd)
+    with suppress(Exception):
+        bus._stream.close()
+    sock.close()
+
+
+def close_mpris() -> None:
+    """Close the shared D-Bus connection, if there is one."""
+    global _bus, _bus_loop
+    bus, _bus, _bus_loop = _bus, None, None
+    if bus is not None:
+        _close_bus(bus)
+
+
+async def _get_bus(message_bus, bus_type):
+    """Return the shared connection, opening a new one if needed."""
+    global _bus, _bus_loop
+    loop = asyncio.get_running_loop()
+    if _bus is not None:
+        if _bus_loop is loop and _bus.connected:
+            return _bus
+        close_mpris()
+    bus = message_bus(bus_type=bus_type)
+    try:
+        await bus.connect()
+    except BaseException:  # includes cancellation by the timeout
+        _close_bus(bus)
+        raise
+    _bus, _bus_loop = bus, loop
+    return bus
+
+
 async def _get_mpris_info() -> Optional[NowPlaying]:
     """Get player info via MPRIS D-Bus. Prefers a player with status 'Playing'."""
     # Lazy imports to avoid hard dependency on dbus_next
@@ -98,11 +155,7 @@ async def _get_mpris_info() -> Optional[NowPlaying]:
         return None
 
     try:
-        bus = await MessageBus(bus_type=BusType.SESSION).connect()
-    except Exception:
-        return None
-
-    try:
+        bus = await _get_bus(MessageBus, BusType.SESSION)
         proxy = bus.get_proxy_object(
             "org.freedesktop.DBus",
             "/org/freedesktop/DBus",
@@ -111,6 +164,7 @@ async def _get_mpris_info() -> Optional[NowPlaying]:
         dbus_iface = proxy.get_interface("org.freedesktop.DBus")
         names = await dbus_iface.call_list_names()
     except Exception:
+        close_mpris()
         return None
 
     players = [n for n in names if n.startswith("org.mpris.MediaPlayer2.")]
@@ -179,21 +233,6 @@ async def _get_mpris_info() -> Optional[NowPlaying]:
         )
     except Exception:
         return None
-
-
-def _dbus_session_available() -> bool:
-    """Sync check if D-Bus session bus is reachable."""
-    try:
-        result = subprocess.run(
-            ["dbus-send", "--session", "--dest=org.freedesktop.DBus",
-             "--type=method_call", "/org/freedesktop/DBus",
-             "org.freedesktop.DBus.ListNames"],
-            capture_output=True,
-            timeout=2,
-        )
-        return result.returncode == 0
-    except Exception:
-        return False
 
 
 def get_now_playing() -> Optional[NowPlaying]:
@@ -339,27 +378,14 @@ async def get_now_playing_async() -> Optional[NowPlaying]:
             return None
         return _parse_pactl_output(output)
 
-    # Check if D-Bus session bus is available
-    try:
-        available = await asyncio.to_thread(_dbus_session_available)
-    except Exception:
-        return None
-
-    if not available:
-        # No session bus, fall back to pactl
-        try:
-            output = await asyncio.to_thread(_run_pactl, ["list", "sink-inputs"])
-        except (RuntimeError, FileNotFoundError, subprocess.TimeoutExpired):
-            return None
-        return _parse_pactl_output(output)
-
     # Try MPRIS with timeout
     try:
-        result = await asyncio.wait_for(_get_mpris_info(), timeout=3.0)
+        async with asyncio.timeout(_MPRIS_TIMEOUT):
+            result = await _get_mpris_info()
         if result:
             return result
-    except asyncio.TimeoutError:
-        pass  # Timeout - fall back to pactl
+    except TimeoutError:
+        close_mpris()  # Timeout - fall back to pactl
     except Exception:
         pass
     except asyncio.CancelledError:
