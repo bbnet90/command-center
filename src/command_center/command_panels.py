@@ -116,6 +116,7 @@ class CommandPanel:
     managed: bool = False
     data_file_env: str | None = None
     list_argv: list[str] | None = None
+    cwd: str | None = None
 
     def command_paths(self):
         for label, argv in (("panel", self.argv), ("open", self.opening), ("list", self.list_argv)):
@@ -136,6 +137,8 @@ class CommandPanel:
                 # Keep the public panel contract independent of the prefix length.
                 result["open"] = ([Path(self.opening[0]).stem, *self.opening[1:]]
                                   if self.managed else self.opening)
+            elif self.managed:
+                result.pop("open", None)  # Only the installed record decides what Enter runs.
             refresh = refresh_interval(result.get("refresh_seconds"))
             result.pop("refresh_seconds", None)
             if refresh is not None:
@@ -149,7 +152,7 @@ class CommandPanel:
 
     def read_json(self, argv=None):
         argv = self.argv if argv is None else argv
-        home = (self.env or {}).get("HOME") or Path.home()
+        home = self.cwd or (self.env or {}).get("HOME") or Path.home()
         proc = self.processes.start(argv, cwd=home, env=self.env, stdin=subprocess.DEVNULL,
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         diagnostics = bytearray()
