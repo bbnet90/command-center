@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Remove unused code: the synchronous now-playing functions, the queued-save helpers in `state.py` and two unused imports.
+
 - Fix a D-Bus connection leak in Now Playing: one session-bus connection is now reused between refreshes and closed when the block is removed, and `dbus-send` is no longer started on every refresh.
 
 - The dashboard now shows a module's list (`command_center.lists` provider or command `list`) in its block: one row per line, `[x]`/`[ ]` for done, value right-aligned. If the list cannot be read, the block lines are shown instead; an empty list says there is nothing to show.

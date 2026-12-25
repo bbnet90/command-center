@@ -235,75 +235,6 @@ async def _get_mpris_info() -> Optional[NowPlaying]:
         return None
 
 
-def get_now_playing() -> Optional[NowPlaying]:
-    """Return currently playing media system-wide. Sync fallback using pactl only (metadata only)."""
-    # Sync fallback using pactl (metadata only, no progress)
-    try:
-        output = _run_pactl(["list", "sink-inputs"])
-    except (RuntimeError, FileNotFoundError, subprocess.TimeoutExpired):
-        return None
-
-    blocks = []
-    current_block: list[str] = []
-    for line in output.splitlines():
-        if line.startswith("Alıcı Girişi #") or line.startswith("Sink Input #"):
-            if current_block:
-                blocks.append("\n".join(current_block))
-            current_block = [line]
-        elif current_block:
-            current_block.append(line)
-    if current_block:
-        blocks.append("\n".join(current_block))
-
-    best: Optional[NowPlaying] = None
-
-    SYSTEM_APPS = {
-        "speech-dispatcher-dummy",
-        "speech-dispatcher",
-        "pulseaudio",
-        "pipewire",
-        "system sounds",
-        "system-ready",
-        "system-alert",
-    }
-
-    for block in blocks:
-        props = _parse_properties(block)
-
-        application_name = props.get("application.name", "")
-        media_name = props.get("media.name", "")
-        media_title = props.get("media.title", "")
-        media_artist = props.get("media.artist", "")
-
-        app_lower = application_name.lower()
-        if app_lower in SYSTEM_APPS:
-            continue
-        if not media_name and not media_title and not application_name:
-            continue
-
-        title = media_title or media_name or application_name
-        artist = media_artist or ""
-
-        if media_name == "playback" and not media_title and not media_artist:
-            if best is not None and best.title != "playback":
-                continue
-
-        candidate = NowPlaying(
-            title=title,
-            artist=artist,
-            app=application_name or "Bilinmiyor",
-            position_us=0,
-            length_us=0,
-        )
-
-        if best is None or (media_title and not best.title):
-            best = candidate
-        elif best is None:
-            best = candidate
-
-    return best
-
-
 def _parse_pactl_output(output: str) -> Optional[NowPlaying]:
     """Parse pactl output and return NowPlaying object with metadata only (no progress)."""
     blocks = []
@@ -400,11 +331,3 @@ async def get_now_playing_async() -> Optional[NowPlaying]:
         return None
 
     return _parse_pactl_output(output)
-
-
-def get_now_playing_lines() -> list[str]:
-    result = get_now_playing()
-    if result is None:
-        return ["şu an bir şey çalmıyor"]
-
-    return result.format_lines()

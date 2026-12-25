@@ -18,11 +18,11 @@ from textual.screen import ModalScreen
 from textual.widgets import Static
 
 from . import messages, state
-from .now_playing import close_mpris, get_now_playing_lines, get_now_playing_async
+from .now_playing import close_mpris, get_now_playing_async
 from .command_panels import CommandLookupError, Processes, resolve_command
 from .config import read_order, refresh_interval, settings
 from .package_process import PackageProcess
-from .plugins import discover, inspect_list, inspect_panel, list_entry, list_providers
+from .plugins import discover, inspect_list, inspect_panel, list_entry
 from .rendering import clipped, list_lines
 from .text import clean
 from . import themes
