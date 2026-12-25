@@ -123,6 +123,9 @@ def entry_from(row, key, processes):
     if not re.fullmatch("[0-9a-f]{32}", token) or not ID.fullmatch(key):
         raise ValueError("Geçersiz kurulum kimliği.")
     prefix = prefixes(key) / token
+    if row.get("kind") == "manifest":
+        from .manifest import entry_from as manifest_entry
+        return manifest_entry(row, key, prefix, processes)
     panel, opening = row["panel"], row["open"]
     listing = row.get("list")
     if (not valid_argv(panel) or not valid_argv(opening) or panel[0] != opening[0]

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add manifest modules: a repository with a `command-center.toml` file can be listed in the catalog with `kind = "manifest"` and a pinned commit. See `docs/module-manifest.md`.
+
 - Fix a blank box in the left and right columns when a module's list is empty; it now says there is nothing to show.
 
 - Remove unused code: the synchronous now-playing functions, the queued-save helpers in `state.py` and two unused imports.

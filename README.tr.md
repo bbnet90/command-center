@@ -100,6 +100,57 @@ veritabanı ya da yapılandırma oluşturmamalı/değiştirmemeli; arka plan iş
 başka bir süreç başlatmamalıdır. Yalnızca önceden var olan verinin anlık
 görüntüsünü döndürmelidir.
 
+## Yeni modül ekleme (`command-center.toml`)
+
+Yeni bir depoyu bağlamanın en kolay yolu, deponun köküne bir
+`command-center.toml` dosyası koymaktır. Bu dosya hangi komutların
+çalıştırılacağını söyler:
+
+```toml
+manifest_version = 1
+
+[module]
+id = "water"
+title = "Su Takibi"
+version = "0.1.0"
+
+[commands]
+panel = ["python", "main.py", "panel"]   # paneli JSON olarak yazar
+list = ["python", "main.py", "list"]     # isteğe bağlı: yan sütun satırları
+open = ["python", "main.py"]             # isteğe bağlı: Enter ile çalışır
+```
+
+`panel` çıktısı `{"title": "Su Takibi", "lines": ["3 / 8"]}`, `list` çıktısı
+`{"rows": [{"text": "1", "done": true}]}` biçimindedir. Komutlar `python` veya
+`node` ile başlar ve modülün klasöründe çalışır. Bağımlılıklar kurulmaz.
+
+Yayımlamadan önce modülü commit et ve yalnızca kendi bilgisayarını etkileyen
+`~/.config/command-center/catalog.local.toml` dosyasına ekle:
+
+```toml
+format = 1
+
+[[module]]
+id = "water"
+title = "Su Takibi"
+description = "Bugün içilen suyu sayar."
+kind = "manifest"
+source = "git+file:///home/sen/water-tracker"
+ref = "<git rev-parse HEAD çıktısı>"
+```
+
+Sonra `command-center add water` ve `command-center check water --isolated` çalıştır.
+
+Paylaşmak için depoyu GitHub'a gönder, `source` alanını
+`git+https://github.com/<sahip>/<depo>` yap ve bu kaydı
+[command-center-catalog](https://github.com/bbnet90/command-center-catalog)
+deposuna pull request olarak aç. Bakımcı o commit'teki kodu inceler ve kataloğu
+imzalar. `ref` değiştiğinde kurulu modülü güncellemek için önce `remove`, sonra
+`add` çalıştır.
+
+Tüm alanlar, sınırlar ve bakımcı adımları:
+[docs/module-manifest.md](docs/module-manifest.md) (İngilizce).
+
 ## Veri ve ağ
 
 Command Center’ın hesap, telemetri veya analitik yoktur. Kendi çalışma verisi
@@ -121,7 +172,8 @@ oluşturulup indirildiğinde yapılır:
   `catalog_refresh = false` yaz.
 - `command-center add <id>` modülü indirir. Komut modülleri sabitlenmiş GitHub
   sürüm paketlerinden gelir ve SHA-256 ile doğrulanır. Python modüllerini pip
-  veya pipx katalogdaki kaynaktan getirir. Python paneli kurulumu başarısız
+  veya pipx katalogdaki kaynaktan getirir. Manifest modülleri sabitlenmiş commit'ten
+  git ile indirilir. Python paneli kurulumu başarısız
   olursa çıktı, ortama uygun komutu elle yeniden çalıştırmak için ayrıca gösterir.
   Komutu terminalde çalıştırdıktan sonra panelin bulunması için panoyu yeniden aç.
 - `command-center update` onaydan sonra sabitlenmiş sürümü oluşturur veya indirir.

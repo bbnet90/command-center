@@ -195,6 +195,59 @@ distribution and all of its panels.
 
 ## Writing a module
 
+There are two ways to write one. For a new repository, use a manifest.
+
+### With a manifest (recommended)
+
+Put a `command-center.toml` file in the root of your repository. It tells the
+dashboard which commands to run:
+
+```toml
+manifest_version = 1
+
+[module]
+id = "water"
+title = "Su Takibi"
+version = "0.1.0"
+
+[commands]
+panel = ["python", "main.py", "panel"]   # prints the panel as JSON
+list = ["python", "main.py", "list"]     # optional: rows for a side column
+open = ["python", "main.py"]             # optional: runs when you press Enter
+```
+
+`panel` prints `{"title": "Su Takibi", "lines": ["3 / 8"]}` and `list` prints
+`{"rows": [{"text": "1", "done": true}]}`. Commands start with `python` or
+`node` and run inside the module's folder. Dependencies are not installed.
+
+Before publishing, commit your module and add it to
+`~/.config/command-center/catalog.local.toml`, which affects only your computer:
+
+```toml
+format = 1
+
+[[module]]
+id = "water"
+title = "Su Takibi"
+description = "Counts today's glasses of water."
+kind = "manifest"
+source = "git+file:///home/you/water-tracker"
+ref = "<output of: git rev-parse HEAD>"
+```
+
+Then run `command-center add water` and `command-center check water --isolated`.
+
+To share it, push the repository to GitHub, change `source` to
+`git+https://github.com/<owner>/<repository>`, and open a pull request with this
+entry on [command-center-catalog](https://github.com/bbnet90/command-center-catalog).
+The maintainer reviews the code at that commit and signs the catalog. To update
+an installed manifest module after its `ref` changes, run `remove`, then `add`.
+
+All fields, limits and the maintainer steps are in
+[docs/module-manifest.md](docs/module-manifest.md).
+
+### As a Python package
+
 Run `command-center new example` to create a standalone package. Use
 `--dir PATH` to choose a different destination. Keep the provider **read-only**,
 **fast**, and **silent** (never print). Install the package in the same Python
@@ -265,6 +318,7 @@ Network requests happen when the catalog is opened, a module is installed, or an
 - `command-center add <id>` downloads the module. Command modules come from
   pinned GitHub release tarballs and are checked against a SHA-256 digest.
   Python modules are fetched by pip or pipx from the catalog source.
+  Manifest modules are fetched with git at the pinned commit.
 - `command-center update` builds or downloads the pinned revision after
   confirmation. Python wheel builds may fetch build-system requirements;
   command-module updates download a verified release archive.
