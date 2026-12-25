@@ -18,7 +18,13 @@ classifiers = [
     "Topic :: Utilities",
 ]
 requires-python = ">=3.11"
-dependencies = ["cryptography>=42", "rich", "textual>=8.2.8", "dbus_next; sys_platform == 'linux'"]
+dependencies = [
+    "cryptography>=42",
+    "rich",
+    "textual>=8.2.8",
+    # Pinned: now_playing._close_bus() uses private fields of this version to release the socket.
+    "dbus_next==0.2.3; sys_platform == 'linux'",
+]
 
 [project.urls]
 Repository = "https://github.com/bbnet90/command-center"
