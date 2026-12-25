@@ -128,3 +128,15 @@ async def test_missing_dbus_next_falls_back_to_pactl(fake, monkeypatch):
     result = await refresh()
     assert (result.title, result.app) == ("Clip", "Firefox")
     assert not fake.buses
+
+
+@pytest.mark.parametrize("private", [
+    {},
+    {"_sock": object()},
+    {"_sock": object(), "_stream": object(), "_loop": object(), "_disconnect_future": object()},
+])
+def test_close_survives_missing_or_changed_private_fields(fake, private):
+    bus = FakeBus(fake)
+    vars(bus).update(private)
+    now_playing._close_bus(bus)
+    assert bus.closed

@@ -95,28 +95,29 @@ def format_time(us: int) -> str:
 
 
 def _close_bus(bus) -> None:
-    """Disconnect and release the descriptor.
+    """Disconnect and release the descriptor. Never raises.
 
     dbus_next's disconnect() only shuts the socket down and leaves closing it to
-    the garbage collector.
+    the garbage collector, so this also closes private fields (see the version pin
+    in pyproject.toml). Without those fields, the plain disconnect() is all it does.
     """
     with suppress(Exception):
         bus.disconnect()
-    # A dropped connection leaves its error here; read it so asyncio does not print it.
-    lost = getattr(bus, "_disconnect_future", None)
-    if lost is not None and lost.done() and not lost.cancelled():
-        lost.exception()
-    sock = getattr(bus, "_sock", None)
-    if sock is None:
-        return
-    loop = getattr(bus, "_loop", None)
-    fd = sock.fileno()
-    if fd != -1 and loop is not None and not loop.is_closed():
-        loop.remove_reader(fd)
-        loop.remove_writer(fd)
     with suppress(Exception):
-        bus._stream.close()
-    sock.close()
+        # A dropped connection leaves its error here; read it so asyncio does not print it.
+        lost = bus._disconnect_future
+        if lost.done() and not lost.cancelled():
+            lost.exception()
+    with suppress(Exception):
+        # Look all three up first, so a missing one leaves the others untouched.
+        sock, stream, loop = bus._sock, bus._stream, bus._loop
+        fd = sock.fileno()
+        if fd != -1 and not loop.is_closed():
+            loop.remove_reader(fd)
+            loop.remove_writer(fd)
+        with suppress(Exception):
+            stream.close()
+        sock.close()
 
 
 def close_mpris() -> None:
