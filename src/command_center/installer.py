@@ -191,7 +191,7 @@ async def manage(action, key, yes, entries, *, env=None, runner=None, emit=line,
                 if matches:
                     emit("Benzer kimlikler: " + ", ".join(matches))
                 return 1
-            managed = item.installer == "npm-tarball"
+            managed = item.installer == "npm-tarball" or item.kind == "manifest"
             if not managed and item.kind != "panel":
                 emit("Bu tür henüz desteklenmiyor")
                 return 1
@@ -244,6 +244,8 @@ async def manage(action, key, yes, entries, *, env=None, runner=None, emit=line,
                 return 0
         if managed:
             from .managed import install, remove
+            if adding and item.kind == "manifest":
+                from .manifest import install
             try:
                 if adding:
                     emit("Paket indiriliyor ve kuruluyor...")

@@ -10,6 +10,9 @@ MAX_BYTES = 256 * 1024
 ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 PROJECT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 REF = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,63}")
+COMMIT = re.compile(r"[0-9a-f]{40}")
+# A repository on this computer; accepted only in catalog.local.toml.
+LOCAL_REPO = re.compile(r"git\+file:///[^\s?#@\\]+")
 
 
 @dataclass(frozen=True)
@@ -62,7 +65,7 @@ def _entry(row: dict, origin: str) -> Module:
     title, description = clean(title).strip(), clean(description).strip()
     if not (ID.fullmatch(panel_id) and 0 < len(title) <= 60 and 0 < len(description) <= 200):
         raise ValueError("kimlik, başlık veya açıklama geçersiz")
-    if kind not in ("panel", "command", "llm"):
+    if kind not in ("panel", "command", "llm", "manifest"):
         raise ValueError("kind geçersiz")
     installer = row.get("installer")
     digest, executable, variable = (row.get(k) for k in ("sha256", "executable", "data_file_env"))
@@ -81,6 +84,12 @@ def _entry(row: dict, origin: str) -> Module:
         if variable is not None and (not isinstance(variable, str)
                                      or not re.fullmatch(r"[A-Z][A-Z0-9_]*_DATA_FILE", variable)):
             raise ValueError("data_file_env geçersiz")
+    elif kind == "manifest":
+        local = origin == "local" and LOCAL_REPO.fullmatch(source)
+        if not local and not (source.startswith("git+") and valid_source(source)):
+            raise ValueError("kaynak git+https:// ile başlamalı")
+        if not isinstance(ref, str) or not COMMIT.fullmatch(ref):
+            raise ValueError("ref 40 karakterlik tam commit kimliği olmalı")
     elif not valid_source(source):
         raise ValueError("kaynak geçersiz")
     if ref is not None and not (isinstance(ref, str) and REF.fullmatch(ref)):
