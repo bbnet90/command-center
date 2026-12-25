@@ -18,7 +18,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Static
 
 from . import messages, state
-from .now_playing import get_now_playing_lines, get_now_playing_async
+from .now_playing import close_mpris, get_now_playing_lines, get_now_playing_async
 from .command_panels import CommandLookupError, Processes, resolve_command
 from .config import read_order, refresh_interval, settings
 from .package_process import PackageProcess
@@ -391,6 +391,14 @@ class NowPlayingBlock(SideBlock):
         SideBlock.on_mount(self)
         await self._refresh()
         self._refresh_task = asyncio.create_task(self._refresh_loop())
+
+    async def on_unmount(self):
+        if self._refresh_task is not None:
+            self._refresh_task.cancel()
+            # wait() never hangs the quit, even if a library swallows the cancellation.
+            await asyncio.wait([self._refresh_task], timeout=1)
+            self._refresh_task = None
+        close_mpris()
 
     async def _refresh_loop(self):
         while True:
