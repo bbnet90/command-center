@@ -4,6 +4,12 @@
 
 - Add manifest modules: a repository with a `command-center.toml` file can be listed in the catalog with `kind = "manifest"` and a pinned commit. See `docs/module-manifest.md`.
 
+- Fix a blank box in the left and right columns when a module's list is empty; it now says there is nothing to show.
+
+- Remove unused code: the synchronous now-playing functions, the queued-save helpers in `state.py` and two unused imports.
+
+- Fix a D-Bus connection leak in Now Playing: one session-bus connection is now reused between refreshes and closed when the block is removed, and `dbus-send` is no longer started on every refresh. `dbus_next` is pinned to 0.2.3.
+
 - The dashboard now shows a module's list (`command_center.lists` provider or command `list`) in its block: one row per line, `[x]`/`[ ]` for done, value right-aligned. If the list cannot be read, the block lines are shown instead; an empty list says there is nothing to show.
 
 - Add module placement in preferences (`o` → Layout): put each module in the left, middle or right column. Pinned panels share the column height and resize with `w/a/s/d`; `[` `]` reorder within a column.

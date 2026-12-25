@@ -18,11 +18,11 @@ from textual.screen import ModalScreen
 from textual.widgets import Static
 
 from . import messages, state
-from .now_playing import get_now_playing_lines, get_now_playing_async
+from .now_playing import close_mpris, get_now_playing_async
 from .command_panels import CommandLookupError, Processes, resolve_command
 from .config import read_order, refresh_interval, settings
 from .package_process import PackageProcess
-from .plugins import discover, inspect_list, inspect_panel, list_entry, list_providers
+from .plugins import discover, inspect_list, inspect_panel, list_entry
 from .rendering import clipped, list_lines
 from .text import clean
 from . import themes
@@ -254,10 +254,8 @@ class Section(VerticalScroll):
         if self.is_mounted:
             self.app.update_hints()
             width = self.scrollable_content_region.width
-            # Middle column always shows block lines; side columns show list if available, else block lines
-            if self.column == "middle":
-                lines = self.rows
-            elif self.items is not None:
+            # Side columns show list rows; the middle column, and an empty or missing list, show self.rows.
+            if self.column != "middle" and self.items:
                 lines = list_lines(self.items, width)
             else:
                 lines = self.rows
@@ -317,14 +315,9 @@ class Section(VerticalScroll):
             if event.data is not None:
                 self.items = items
             self.caption = clean(data["title"])
-            # Middle column always shows block lines; side columns show list if available, else empty message or block lines
-            if self.column == "middle":
-                self.rows = data["lines"] or [messages.text("empty")]
-            elif self.items is not None:
-                if self.items:
-                    self.rows = [messages.text("empty")]
-                else:
-                    self.rows = data["lines"] or [messages.text("empty")]
+            # An empty list in a side column says so, even if the module also has block lines.
+            if self.column != "middle" and self.items == []:
+                self.rows = [messages.text("empty")]
             else:
                 self.rows = data["lines"] or [messages.text("empty")]
         self.app.clock()
@@ -392,6 +385,14 @@ class NowPlayingBlock(SideBlock):
         SideBlock.on_mount(self)
         await self._refresh()
         self._refresh_task = asyncio.create_task(self._refresh_loop())
+
+    async def on_unmount(self):
+        if self._refresh_task is not None:
+            self._refresh_task.cancel()
+            # wait() never hangs the quit, even if a library swallows the cancellation.
+            await asyncio.wait([self._refresh_task], timeout=1)
+            self._refresh_task = None
+        close_mpris()
 
     async def _refresh_loop(self):
         while True:
