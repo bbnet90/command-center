@@ -149,11 +149,14 @@ def test_interrupt(catalog, capsys):
     assert "İşlem kesildi." in capsys.readouterr().out
 
 
-@pytest.mark.parametrize(("key", "repo", "ref"), [
-    ("inventory", "home-inventory", "659e8a843f99c1eddae2b821396c16c76b70b0ea"),
-    ("budget", "budget-stream", "f7f9eb7f286f3a9e601b4077ade5981faa9c4568"),
-])
-def test_bundled_add_preview(key, repo, ref, monkeypatch, capsys):
+@pytest.mark.parametrize(("key", "repo"), [("inventory", "home-inventory"), ("budget", "budget-stream")])
+def test_bundled_add_preview(key, repo, monkeypatch, capsys):
+    import re
+    import tomllib
+    from importlib.resources import files
+    bundled = tomllib.loads(files("command_center").joinpath("data/catalog.toml").read_text(encoding="utf-8"))
+    ref = next(row["ref"] for row in bundled["module"] if row["id"] == key)
+    assert re.fullmatch(r"[0-9a-f]{40}", ref)
     monkeypatch.setattr(installer.Environment, "current", lambda: ENV)
     monkeypatch.setattr(metadata, "entry_points", lambda **kw: [])
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
