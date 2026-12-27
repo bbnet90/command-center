@@ -26,8 +26,9 @@ input or output and `command-center --plain` select the static snapshot.
 | Key | Action |
 | --- | --- |
 | Tab / Shift+Tab | Focus the next / previous block |
-| ← → | Move between the left, middle and right regions |
-| ↑ ↓ / PageUp PageDown | Scroll inside the focused block |
+| ← → | Move between columns, returning to the block you last used there |
+| ↑ ↓ | Scroll inside the block; at its edge, move to the previous / next block |
+| PageUp PageDown | Scroll one page inside the focused block |
 | w a s d | Resize the focused side block or pinned panel (height / width) |
 | r / R | Refresh the focused panel / all panels |
 | [ / ] | Move the focused panel earlier / later within its column |

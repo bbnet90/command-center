@@ -28,7 +28,7 @@ from .text import clean
 from . import themes
 
 
-HINTS = "Tab/Shift+Tab odak · ←/→ bölge · ↑/↓ kaydır · w/a/s/d boyut · r/R yenile · t tema · o tercih · m modüller · q çık"
+HINTS = "Tab/Shift+Tab odak · ←/→ sütun · ↑/↓ blok · w/a/s/d boyut · r/R yenile · t tema · o tercih · m modüller · q çık"
 MIN_HEIGHT = 24
 MIN_WIDTH = 60
 COLUMNS = ("left", "middle", "right")
@@ -42,8 +42,9 @@ class KeyHelp(ModalScreen):
         yield Static(Text(
             "Klavye yardımı\n"
             "Tab / Shift+Tab · Sonraki / önceki odak\n"
-            "← / → · Önceki / sonraki bölge\n"
-            "↑ ↓ / PgUp PgDn · Bölge içinde kaydır\n"
+            "← / → · Önceki / sonraki sütun\n"
+            "↑ / ↓ · Blok içinde kaydır, sınırda önceki / sonraki blok\n"
+            "PgUp / PgDn · Blok içinde sayfa kaydır\n"
             "w a s d · Seçili bloğun boyutunu değiştir\n"
             "r / R · Paneli / tümünü yenile\n"
             "[ / ] · Paneli yukarı / aşağı taşı\n"
@@ -213,7 +214,9 @@ def greeting(hour):
 
 class Section(VerticalScroll):
     can_focus = True
-    BINDINGS = [("enter", "open_panel", "Aç")]
+    # up/down replace the scroll-only bindings inherited from VerticalScroll.
+    BINDINGS = [("enter", "open_panel", "Aç"),
+                ("up", "app.step(-1)", "Yukarı"), ("down", "app.step(1)", "Aşağı")]
 
     class Loaded(Message):
         def __init__(self, generation, data, items=None):
@@ -350,6 +353,17 @@ class Section(VerticalScroll):
         if self.is_mounted and not self.app.shutdown_started:
             self.reload()
 
+    def scroll_step(self, delta):
+        """Scroll one line up or down. Return False when already at that edge."""
+        # The target, not the animated position, keeps held-down keys accurate.
+        if delta < 0 and self.scroll_target_y > 0:
+            self.scroll_up()
+        elif delta > 0 and self.scroll_target_y < self.max_scroll_y:
+            self.scroll_down()
+        else:
+            return False
+        return True
+
     def resize_by(self, rows=0, columns=0):
         resize_block(self, rows, columns)
 
@@ -368,7 +382,14 @@ class SideBlock(Static):
         self.caption = caption
 
     def on_mount(self):
-        self.border_title = self.caption
+        self.mark_focus()
+
+    def mark_focus(self):
+        # The same marker as Section, so focus is visible without relying on color.
+        self.border_title = Text(("❯ " if self.app.focused is self else "") + self.caption)
+
+    on_focus = mark_focus
+    on_blur = mark_focus
 
     def resize_by(self, rows=0, columns=0):
         resize_block(self, rows, columns)
@@ -455,8 +476,10 @@ class Dashboard(App):
         ("s", "resize(-1, 0)", "Alçalt"),
         ("d", "resize(0, 1)", "Genişlet"),
         ("a", "resize(0, -1)", "Daralt"),
-        Binding("left", "region(-1)", "Önceki bölge", priority=True),
-        Binding("right", "region(1)", "Sonraki bölge", priority=True),
+        Binding("left", "region(-1)", "Önceki sütun", priority=True),
+        Binding("right", "region(1)", "Sonraki sütun", priority=True),
+        ("up", "step(-1)", "Yukarı"),
+        ("down", "step(1)", "Aşağı"),
         ("q", "quit", "Çık"),
         Binding("ctrl+c", "quit", "Çık", priority=True),
     ]
@@ -470,6 +493,7 @@ class Dashboard(App):
         self.runner = runner or self.packages.run
         self.shutdown_started = False
         self.quit_prompt = False
+        self.last_blocks = {}  # column id -> the block that last had focus there
         self.entries = discover(self.commands)
         order = read_order()
         saved = state.preferences()
@@ -550,7 +574,7 @@ class Dashboard(App):
         if action == "quit" or not hasattr(self, "base_screen"):
             return True
         # Arrow keys belong to the open window, not to dashboard regions.
-        if action == "region" and self.screen is not self.base_screen:
+        if action in ("region", "step") and self.screen is not self.base_screen:
             return False
         return not self.too_small()
 
@@ -622,24 +646,54 @@ class Dashboard(App):
         for section in middle:
             section.styles.max_height = limit
 
+    def column_blocks(self):
+        """Visible columns that have focusable blocks: (column id, blocks from top to bottom)."""
+        result = []
+        for name in ("far-left", *COLUMNS):
+            column = self.base_screen.query_one(f"#{name}")
+            blocks = [w for w in column.query("Section, SideBlock") if w.display] if column.display else []
+            if blocks:
+                result.append((name, blocks))
+        return result
+
+    def on_descendant_focus(self, event):
+        for name, blocks in self.column_blocks():
+            if event.widget in blocks:
+                self.last_blocks[name] = event.widget
+
+    def focus_column(self, name, blocks):
+        last = self.last_blocks.get(name)
+        (last if last in blocks else blocks[0]).focus()
+
+    def focused_column(self, columns):
+        return next((i for i, (_, blocks) in enumerate(columns) if self.focused in blocks), None)
+
+    def focus_default(self, columns):
+        """Nothing has focus: start in the middle column, or the first one that has blocks."""
+        if columns:
+            self.focus_column(*next((c for c in columns if c[0] == "middle"), columns[0]))
+
     def action_region(self, delta):
-        columns = [self.base_screen.query_one(f"#{name}") for name in ("left", "middle", "right")]
-        index = 1
-        if self.focused is not None:
-            for position, column in enumerate(columns):
-                if column in self.focused.ancestors_with_self:
-                    index = position
-                    break
-        target = index + delta
-        if not 0 <= target < len(columns):
+        columns = self.column_blocks()
+        index = self.focused_column(columns)
+        if index is None:
+            self.focus_default(columns)
+        elif 0 <= index + delta < len(columns):
+            self.focus_column(*columns[index + delta])
+
+    def action_step(self, delta):
+        """Scroll inside the focused block; at its edge, move to the neighboring block."""
+        columns = self.column_blocks()
+        index = self.focused_column(columns)
+        if index is None:
+            self.focus_default(columns)
             return
-        column = columns[target]
-        if column.id == "middle":
-            destination = next(iter(self.column_sections("middle")), None)
-        else:
-            destination = next(iter(column.query("Section, SideBlock")), None)
-        if destination is not None:
-            destination.focus()
+        if isinstance(self.focused, Section) and self.focused.scroll_step(delta):
+            return
+        blocks = columns[index][1]
+        target = blocks.index(self.focused) + delta
+        if 0 <= target < len(blocks):
+            blocks[target].focus()
 
     def action_resize(self, rows, columns):
         focused = self.focused
@@ -699,6 +753,9 @@ class Dashboard(App):
 
     async def rebuild_sections(self):
         """Recreate every panel block in its saved column (after installs or placement changes)."""
+        focused = self.base_screen.focused
+        focused_key = focused.key if isinstance(focused, Section) else None
+        last_keys = {name: w.key for name, w in self.last_blocks.items() if isinstance(w, Section)}
         await self.base_screen.query(Section).remove()
         self.sections = self.make_sections()
         for name in ("left", "right"):
@@ -711,6 +768,11 @@ class Dashboard(App):
         self.size_sections(self.base_screen.query_one(PanelBody))
         self.update_empty()
         self.update_placeholders()
+        # The blocks are new widgets, so carry focus and the remembered blocks over by module.
+        by_key = {s.key: s for s in self.sections}
+        self.last_blocks.update({name: by_key[key] for name, key in last_keys.items() if key in by_key})
+        if focused_key in by_key:
+            self.base_screen.set_focus(by_key[focused_key])
         for section in self.sections:
             section.reload()
         self.clock()

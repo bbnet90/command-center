@@ -177,7 +177,7 @@ The right-column placements must have height ratios that sum to 1.0. The precise
 | `a` | Shrink the selected block to the left (decrease width). |
 | `Esc` | Go back or close the current view. |
 
-The resize-key meanings apply independently of the current dashboard view. Middle-column list entries remain fixed-size as defined in Section 2.2. The arrow keys are not reserved by this contract yet; see Section 7.
+The resize-key meanings apply independently of the current dashboard view. Middle-column list entries remain fixed-size as defined in Section 2.2. The arrow keys move focus: ←/→ change column and return to the block last used there, ↑/↓ scroll inside the block and move to the neighboring block at its edge. Nothing wraps around, and columns without blocks are skipped.
 
 ## 7. Open decisions
 
@@ -186,7 +186,7 @@ The following decisions remain open and are not resolved by this contract:
 1. **When to save the layout:** save after every change, or save only when the application quits.
 2. **Side-column module movement keys:** which keys move pinned modules between the left, right, and extra columns. No Shift+arrow binding is assumed.
 3. **Mouse resize resolution:** whether dragging uses terminal-cell resolution or pixel resolution.
-4. **Arrow-key behavior:** whether ↑/↓ scroll inside the focused block first and ← / → move focus between regions, or the reverse, and how the two are resolved at block edges.
+4. **Arrow-key behavior:** decided; see Section 6.
 
 ## 8. Acceptance for this stage
 

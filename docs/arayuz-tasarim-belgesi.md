@@ -102,7 +102,7 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
 - Düzen ve tutturma ayarları her değişiklikte mi, yoksa çıkışta mı kaydedilsin?
 - Yan sütunlarda modül taşıma (karar verildi, Stage 6): ayrı tuş yok, Tercihler > Yerleşim ekranından yapılır.
 - Yan blok boyutlarının (`w/a/s/d`) kaydedilmesi: şimdilik yalnızca oturum boyunca geçerli; kaydetme anı kararıyla birlikte netleşecek.
-- Ok tuşları (karar verildi, Stage 3'te uygulandı): ← → bölgeler arası geçiş, ↑ ↓ odaklı bölge içinde kaydırma.
+- Ok tuşları (Enes kararı): ← → sütunlar arası geçiş, o sütunda en son kullanılan bloğa döner; ↑ ↓ önce blok içinde kaydırır, sınıra gelince önceki / sonraki bloğa geçer. Başa sarma yoktur, boş sütun atlanır.
 - Sürükleme ile ayırıcıyı tutarken fare hareketinin çözünürlüğü (hücre bazlı mı, piksel bazlı mı?). Terminal fare desteği piksel değil hücre bazlı olduğu için hücre bazlı varsayılmıştır.
 
 ## 11. Test
