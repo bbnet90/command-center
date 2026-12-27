@@ -770,7 +770,11 @@ class Dashboard(App):
         self.update_placeholders()
         # The blocks are new widgets, so carry focus and the remembered blocks over by module.
         by_key = {s.key: s for s in self.sections}
-        self.last_blocks.update({name: by_key[key] for name, key in last_keys.items() if key in by_key})
+        for name, key in last_keys.items():
+            if key in by_key:
+                self.last_blocks[name] = by_key[key]
+            else:
+                self.last_blocks.pop(name, None)
         if focused_key in by_key:
             self.base_screen.set_focus(by_key[focused_key])
         for section in self.sections:
