@@ -41,6 +41,18 @@ def build(descriptor=DESCRIPTOR, requires="", script="probe"):
     return stream.getvalue()
 
 
+def damaged(content, flip=False):
+    """A zip whose METADATA is not text, or whose compressed bytes are corrupt."""
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("probe-1.2.0.dist-info/METADATA", content)
+    data = bytearray(stream.getvalue())
+    if flip:
+        start = 30 + len("probe-1.2.0.dist-info/METADATA")
+        data[start:start + 4] = b"\xff" * 4
+    return bytes(data)
+
+
 @pytest.fixture
 def setup(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
@@ -112,7 +124,8 @@ def test_rejected_package_leaves_nothing(setup, data, reason):
     assert_nothing_left()
 
 
-@pytest.mark.parametrize("data", [b"not a zip", build()[:200]])
+@pytest.mark.parametrize("data", [b"not a zip", build()[:200], damaged(b"\xff\xfe"),
+                                  damaged(b"Version: 1.2.0\n" * 50, flip=True)])
 def test_broken_wheel_is_never_installed(setup, data):
     with pytest.raises(ValueError, match="Paket içeriği geçersiz"):
         asyncio.run(wheel.install(setup(data), lambda *a, **k: pytest.fail("unexpected process")))

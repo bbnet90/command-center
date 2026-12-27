@@ -10,6 +10,7 @@ import sys
 import tempfile
 from uuid import uuid4
 import zipfile
+import zlib
 
 from .text import clean
 
@@ -25,7 +26,8 @@ def wheel_version(data: bytes) -> str:
             if len(found) != 1 or found[0].file_size > METADATA_LIMIT:
                 raise ValueError("Paket içeriği geçersiz.")
             version = Parser().parsestr(archive.read(found[0]).decode("utf-8"))["Version"]
-    except (zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError) as exc:
+    except (zipfile.BadZipFile, zlib.error, UnicodeDecodeError, NotImplementedError,
+            RuntimeError, EOFError) as exc:
         raise ValueError("Paket içeriği geçersiz.") from exc
     if not version:
         raise ValueError("Paket sürümü geçersiz.")
