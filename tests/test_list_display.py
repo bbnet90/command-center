@@ -2,8 +2,10 @@ import asyncio
 from importlib import metadata
 from types import SimpleNamespace
 
+import pytest
 from textual.widgets import Static
 
+from command_center import messages, state
 from command_center.command_panels import CommandPanel, Processes
 from command_center.paths import config_dir
 from command_center.plugins import list_entry
@@ -101,4 +103,26 @@ def test_broken_list_falls_back_to_block_lines(monkeypatch):
             await p.pause()
             assert section.items is None
             assert section.query_one(Static).content.plain.splitlines() == ["blok satırı"]
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("column", ["left", "right"])
+@pytest.mark.parametrize("rows, expected", [
+    ([], None),
+    ([{"text": "Süt al"}], ["Süt al"]),
+])
+def test_side_column_shows_list_or_empty_message(monkeypatch, column, rows, expected):
+    setup(monkeypatch, [entry("todo", lambda: {"title": "T", "lines": ["blok satırı"]})],
+          [entry("todo", lambda: {"rows": rows})])
+    state.save(placements={"todo": column})
+
+    async def exercise():
+        app = Dashboard()
+        async with app.run_test(size=(200, 40)) as p:
+            section = app.sections[0]
+            assert section.column == column
+            await until(lambda: section.data)
+            await p.pause()
+            shown = section.query_one(Static).content.plain.splitlines()
+            assert shown == (expected or [messages.text("empty")])
     asyncio.run(exercise())
