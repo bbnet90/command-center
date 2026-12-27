@@ -128,6 +128,7 @@ def check_updates(entries, catalog=None):
                                  "Katalog kaydı yok; kurulu modül korunuyor."))
             continue
         if module.installer == "npm-tarball":
+            from .managed import same_release_source
             try:
                 managed_row = tomllib.loads((config_dir() / "modules.d" / (key + ".toml")).read_text(encoding="utf-8"))
                 installed = managed_row.get("sha256")
@@ -138,7 +139,7 @@ def check_updates(entries, catalog=None):
             if not isinstance(installed, str) or not re.fullmatch(r"[0-9a-f]{64}", installed):
                 result.append(Update(key, "unknown", None, target,
                                      "Kurulu paket checksum kaydı yok; sürüm tahmin edilmiyor."))
-            elif installed_source != module.source:
+            elif not same_release_source(installed_source, module.source):
                 result.append(Update(key, "source-changed", installed, target,
                                      "Kaynak adresi değişmiş; otomatik güncelleme engellendi."))
             elif installed == target:
@@ -212,6 +213,8 @@ async def update_one(key, entry, module, *, python, runner=subprocess.run, emit=
         emit("Güncelleme denetleniyor...")
     if module.installer == "npm-tarball":
         from .managed import prefixes, update as update_managed
+        if runner is subprocess.run:  # the npm install awaits its runner
+            from .installer import _default_runner as runner
         old_row, new_row = await update_managed(module, entry.argv[0], runner, emit=emit)
         manifest = read_manifest()
         previous_record = manifest["modules"].get(key, {})

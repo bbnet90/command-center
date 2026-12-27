@@ -284,6 +284,19 @@ async def remove(key, expected_program, emit=None):
             pass
 
 
+def same_release_source(installed, target):
+    """Whether two release files come from the same GitHub repository.
+
+    The version is part of the address, so it changes with every release.
+    """
+    def repository(source):
+        match = re.fullmatch(r"(https://github[.]com/[\w.-]+/[\w.-]+)/releases/download/[^/]+/[^/]+",
+                             source if isinstance(source, str) else "")
+        return match[1].casefold() if match else None
+    return installed == target or (repository(installed) is not None
+                                   and repository(installed) == repository(target))
+
+
 async def update(item, expected_program, runner, emit=None):
     """Install a verified new token and atomically switch the module record."""
     if emit:
@@ -308,7 +321,7 @@ async def update(item, expected_program, runner, emit=None):
     path = record(item.id)
     with exclusive():
         old = tomllib.loads(path.read_text(encoding="utf8"))
-        if old.get("source") != item.source or old.get("sha256") is None:
+        if not same_release_source(old.get("source"), item.source) or old.get("sha256") is None:
             raise ValueError("Mevcut kurulumda güvenilir kaynak/checksum kaydı yok; otomatik güncelleme engellendi.")
         old_entry = entry_from(old, item.id, Processes())
         if old_entry.argv[0] != expected_program or not Path(expected_program).is_file():
