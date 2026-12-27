@@ -58,6 +58,47 @@ def test_check_updates_never_guesses_unknown_revision(monkeypatch):
     assert rows[0].installed is None
 
 
+@pytest.mark.parametrize("installed_source, status", [
+    ("https://github.com/example/todo/releases/download/v1.0.0/todo-1.0.0.tgz", "available"),
+    ("https://github.com/other/todo/releases/download/v1.0.0/todo-1.0.0.tgz", "source-changed"),
+    ("https://github.com/example/todo-x/releases/download/v1.0.0/todo-1.0.0.tgz", "source-changed"),
+    ("https://example.com/example/todo/releases/download/v1.0.0/todo-1.0.0.tgz", "source-changed"),
+    (None, "source-changed"),
+])
+def test_check_updates_accepts_new_release_of_the_same_repository(
+        tmp_path, monkeypatch, installed_source, status):
+    (tmp_path / "modules.d").mkdir()
+    row = 'sha256 = "' + "b" * 64 + '"\n'
+    if installed_source:
+        row += f'source = "{installed_source}"\n'
+    (tmp_path / "modules.d" / "todo.toml").write_text(row)
+    monkeypatch.setattr(updates, "config_dir", lambda: tmp_path)
+    monkeypatch.setattr(updates, "read_manifest", lambda: {"format": 1, "modules": {}})
+    target = Module("todo", "Todo", "Tasks", "command",
+                    "https://github.com/example/todo/releases/download/v1.1.0/todo-1.1.0.tgz",
+                    installer="npm-tarball", sha256="a" * 64, executable="todo")
+    rows = updates.check_updates({"todo": object()}, Catalog({"todo": target}, None))
+    assert [row.status for row in rows] == [status]
+
+
+def test_managed_update_runs_a_real_process_by_default(tmp_path, monkeypatch):
+    from command_center import managed
+    results = []
+
+    async def update(item, program, runner, emit=None):
+        results.append(await runner([sys.executable, "-c", "print('ok')"], cwd=tmp_path,
+                                    capture_output=True, text=True))
+        row = {"sha256": "a" * 64, "source": item.source, "installation": "c" * 32}
+        return row, row
+    monkeypatch.setattr(managed, "update", update)
+    monkeypatch.setattr(updates, "read_manifest", lambda: {"format": 1, "modules": {}})
+    monkeypatch.setattr(updates, "write_manifest", lambda value: None)
+    item = Module("todo", "Todo", "Tasks", "command", "https://github.com/example/todo",
+                  installer="npm-tarball", sha256="a" * 64, executable="todo")
+    asyncio.run(updates.update_one("todo", SimpleNamespace(argv=["todo"]), item, python="python"))
+    assert results[0].returncode == 0
+
+
 def test_removed_catalog_entry_is_not_uninstalled(monkeypatch):
     monkeypatch.setattr(updates, "read_manifest", lambda: {"format": 1, "modules": {}})
     rows = updates.check_updates({"sample": object()}, Catalog({}, None))
