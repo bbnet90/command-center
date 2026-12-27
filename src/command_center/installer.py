@@ -191,7 +191,7 @@ async def manage(action, key, yes, entries, *, env=None, runner=None, emit=line,
                 if matches:
                     emit("Benzer kimlikler: " + ", ".join(matches))
                 return 1
-            managed = item.installer == "npm-tarball" or item.kind == "manifest"
+            managed = item.installer is not None or item.kind == "manifest"
             if not managed and item.kind != "panel":
                 emit("Bu tür henüz desteklenmiyor")
                 return 1
@@ -229,6 +229,8 @@ async def manage(action, key, yes, entries, *, env=None, runner=None, emit=line,
             emit(shlex.join(operation.argv), plain=True)
         if adding:
             emit("Bu işlem üçüncü taraf kod kurar.")
+            if item.installer == "pip-wheel":
+                emit("Paketin bağımlılıkları PyPI'dan indirilir; katalog onları doğrulamaz.")
         if not managed and operation.blocked:
             return 1
         if confirm is not None:
@@ -246,6 +248,8 @@ async def manage(action, key, yes, entries, *, env=None, runner=None, emit=line,
             from .managed import install, remove
             if adding and item.kind == "manifest":
                 from .manifest import install
+            elif adding and item.installer == "pip-wheel":
+                from .wheel import install
             try:
                 if adding:
                     emit("Paket indiriliyor ve kuruluyor...")
