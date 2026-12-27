@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.3.0
+
+- Fix arrow key navigation: ↑/↓ scroll inside the focused block and move to the neighboring block at its edge, ←/→ return to the block last used in a column, skip empty columns and reach the optional 4th column. Every focused block now shows the `❯` marker. Focus is kept after modules are installed or moved.
+
 - Add manifest modules: a repository with a `command-center.toml` file can be listed in the catalog with `kind = "manifest"` and a pinned commit. See `docs/module-manifest.md`.
 
 - Fix a blank box in the left and right columns when a module's list is empty; it now says there is nothing to show.
