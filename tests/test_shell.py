@@ -98,7 +98,6 @@ def test_focus_order_layout_and_theme(monkeypatch):
             assert [s.key for s in app.sections] == ["b", "a"]
             await p.press("t")
             assert app.theme == "mavi"
-        state.flush()
         saved = Dashboard()
         assert [s.key for s in saved.sections] == ["b", "a"]
         assert saved.theme == app.theme
@@ -173,7 +172,6 @@ def test_theme_cycle_wraps_and_persists_identity(monkeypatch):
             for expected in (*THEME_IDS[1:], THEME_IDS[0]):
                 await pilot.press("t")
                 assert app.theme == expected
-                state.flush()
                 assert state.preferences()["theme"] == expected
     asyncio.run(exercise())
 
