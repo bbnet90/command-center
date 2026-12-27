@@ -171,7 +171,9 @@ oluşturulup indirildiğinde yapılır:
   GitHub, her indirmede olduğu gibi IP adresini görür. Kapatmak için `catalog --offline` kullan ya da
   `catalog_refresh = false` yaz.
 - `command-center add <id>` modülü indirir. Komut modülleri sabitlenmiş GitHub
-  sürüm paketlerinden gelir ve SHA-256 ile doğrulanır. Python modüllerini pip
+  sürüm paketlerinden gelir ve SHA-256 ile doğrulanır. Süpürge gibi Python wheel
+  paketlerinin bağımlılıklarını pip PyPI'dan indirir; katalog bunları doğrulamaz.
+  Python modüllerini pip
   veya pipx katalogdaki kaynaktan getirir. Manifest modülleri sabitlenmiş commit'ten
   git ile indirilir. Python paneli kurulumu başarısız
   olursa çıktı, ortama uygun komutu elle yeniden çalıştırmak için ayrıca gösterir.
@@ -209,3 +211,9 @@ güvendiğin modülleri kur. Kayıtlar yapılandırma dizinindeki `modules.d`
 altındadır. `command-center remove todo` özel kurulumu kaldırır. Todo v1.1.0,
 kullanıcı veri dizinindeki görev listesini bağımsız Todo ile paylaşır.
 Paneli kaldırıp yeniden kurduğunda görevlerin korunur.
+
+Süpürge için `command-center add cleaner` çalıştır; Node.js gerekmez. Python wheel
+paketi doğrulanır ve kendi sanal ortamına kurulur. Bağımlılıkları PyPI'dan hazır
+wheel olarak gelir ve katalogca doğrulanmaz. Yalnızca Linux ve macOS desteklenir.
+`update` bu türü henüz desteklemiyor: yeni sürüm için önce `remove`, sonra `add`
+çalıştır. Süpürge ayarların korunur.

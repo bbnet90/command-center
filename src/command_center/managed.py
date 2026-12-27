@@ -1,4 +1,7 @@
-"""Install pinned, dependency-free npm command modules into private prefixes."""
+"""Command modules in private prefixes: shared records, and the pinned npm installer.
+
+Release wheels are installed by wheel.py, manifest modules by manifest.py.
+"""
 from contextlib import contextmanager
 import asyncio
 import errno
@@ -165,6 +168,46 @@ def remove_empty_prefix(path):
             raise
 
 
+def described_row(item, token, version):
+    """Ask an installed command what it runs and return its record if it matches the catalog."""
+    row = dict(installation=token, version=version, title=item.title,
+               panel=[item.executable], open=[item.executable],
+               source=item.source, sha256=item.sha256)
+    if item.data_file_env:
+        row["data_file_env"] = item.data_file_env
+    entry = entry_from(row, item.id, Processes())
+    entry.argv.extend(["panel", "--describe"])
+    descriptor = entry.read_json()
+    if (not isinstance(descriptor, dict) or type(descriptor.get("format")) is not int
+            or descriptor["format"] != 1 or descriptor.get("id") != item.id
+            or descriptor.get("version") != version or descriptor.get("kind") != "command"):
+        raise ValueError("Modül tarifi katalogla uyuşmuyor.")
+    for field in ("panel", "open"):
+        args = descriptor.get(field)
+        if not valid_argv(args) or args[0] != item.executable:
+            raise ValueError("Modül komutu katalogla uyuşmuyor.")
+    if "list" in descriptor:
+        args = descriptor["list"]
+        if not valid_argv(args) or args[0] != item.executable:
+            raise ValueError("Modül liste komutu geçersiz.")
+    row.update({k: descriptor.get(k) for k in ("title", "panel", "open")})
+    if "list" in descriptor:
+        row["list"] = descriptor["list"]
+    entry_from(row, item.id, entry.processes)
+    return row
+
+
+def write_record(key, row):
+    content = "".join(f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in row.items())
+    atomic_write(record(key), content.encode())
+
+
+def discard(prefix):
+    """Delete an installation that was never registered."""
+    shutil.rmtree(prefix, ignore_errors=True)
+    remove_empty_prefix(prefix.parent)
+
+
 async def install(item, runner, emit=None):
     """Install an npm-tarball module asynchronously."""
     if emit:
@@ -213,40 +256,15 @@ async def install(item, runner, emit=None):
                 result = await runner(argv, cwd=tmp, capture_output=True, text=True)
                 if result.returncode:
                     raise ValueError("npm kurulumu başarısız.")
-                row = dict(installation=token, version=version, title=item.title,
-                           panel=[item.executable], open=[item.executable],
-                           source=item.source, sha256=item.sha256)
-                if item.data_file_env:
-                    row["data_file_env"] = item.data_file_env
-                entry = entry_from(row, item.id, Processes())
-                entry.argv.extend(["panel", "--describe"])
-                descriptor = entry.read_json()
-                if (not isinstance(descriptor, dict) or type(descriptor.get("format")) is not int
-                        or descriptor["format"] != 1 or descriptor.get("id") != item.id
-                        or descriptor.get("version") != version or descriptor.get("kind") != "command"):
-                    raise ValueError("Modül tarifi katalogla uyuşmuyor.")
-                for field in ("panel", "open"):
-                    args = descriptor.get(field)
-                    if not valid_argv(args) or args[0] != item.executable:
-                        raise ValueError("Modül komutu katalogla uyuşmuyor.")
-                if "list" in descriptor:
-                    args = descriptor["list"]
-                    if not valid_argv(args) or args[0] != item.executable:
-                        raise ValueError("Modül liste komutu geçersiz.")
-                row.update({k: descriptor.get(k) for k in ("title", "panel", "open")})
-                if "list" in descriptor:
-                    row["list"] = descriptor["list"]
-                entry_from(row, item.id, entry.processes)
-                content = "".join(f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in row.items())
-                atomic_write(path, content.encode())
+                row = described_row(item, token, version)
+                write_record(item.id, row)
         except BaseException:
-            shutil.rmtree(prefix, ignore_errors=True)
-            remove_empty_prefix(prefix.parent)
+            discard(prefix)
             raise
 
 
 async def remove(key, expected_program, emit=None):
-    """Remove an npm-tarball module asynchronously."""
+    """Remove a managed module: its record first, then its private prefix."""
     path = record(key)
     with exclusive():
         row = tomllib.loads(path.read_text(encoding="utf8"))
@@ -320,36 +338,11 @@ async def update(item, expected_program, runner, emit=None):
                 result = await runner(argv, cwd=tmp, capture_output=True, text=True)
                 if result.returncode:
                     raise ValueError("npm kurulumu başarısız.")
-                row = dict(installation=token, version=version, title=item.title,
-                           panel=[item.executable], open=[item.executable],
-                           source=item.source, sha256=item.sha256)
-                if item.data_file_env:
-                    row["data_file_env"] = item.data_file_env
-                entry = entry_from(row, item.id, Processes())
-                entry.argv.extend(["panel", "--describe"])
-                descriptor = entry.read_json()
-                if (not isinstance(descriptor, dict) or type(descriptor.get("format")) is not int
-                        or descriptor["format"] != 1 or descriptor.get("id") != item.id
-                        or descriptor.get("version") != version or descriptor.get("kind") != "command"):
-                    raise ValueError("Modül tarifi katalogla uyuşmuyor.")
-                for field in ("panel", "open"):
-                    args = descriptor.get(field)
-                    if not valid_argv(args) or args[0] != item.executable:
-                        raise ValueError("Modül komutu katalogla uyuşmuyor.")
-                if "list" in descriptor:
-                    args = descriptor["list"]
-                    if not valid_argv(args) or args[0] != item.executable:
-                        raise ValueError("Modül liste komutu geçersiz.")
-                row.update({k: descriptor.get(k) for k in ("title", "panel", "open")})
-                if "list" in descriptor:
-                    row["list"] = descriptor["list"]
-                entry_from(row, item.id, entry.processes)
-                content = "".join(f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in row.items())
-                atomic_write(path, content.encode())
+                row = described_row(item, token, version)
+                write_record(item.id, row)
                 return old, row
         except BaseException:
-            shutil.rmtree(prefix, ignore_errors=True)
-            remove_empty_prefix(prefix.parent)
+            discard(prefix)
             raise
 
 
@@ -358,5 +351,4 @@ def restore_record(key, row):
     entry = entry_from(row, key, Processes())
     if not Path(entry.argv[0]).is_file():
         raise ValueError("Önceki komut modülünün kurulum dosyası eksik.")
-    content = "".join(f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in row.items())
-    atomic_write(record(key), content.encode())
+    write_record(key, row)

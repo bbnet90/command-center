@@ -1,6 +1,6 @@
 format = 1
-sequence = 4
-expires = 2027-06-13
+sequence = 8
+expires = 2027-06-25
 
 [[module]]
 id = "inventory"
@@ -29,3 +29,22 @@ installer = "npm-tarball"
 source = "https://github.com/bbnet90/todo-cli/releases/download/v1.2.0/todo-cli-1.2.0.tgz"
 sha256 = "ba5c188fb3ec1a9c72950a6babc52e5d7573ad2f73785976f432e369f618bcc1"
 executable = "todo"
+
+[[module]]
+id = "cleaner"
+title = "Süpürge"
+description = "Güvenli disk temizliği: geri kazanılabilir alan ve silinebilir öğeler."
+kind = "command"
+installer = "pip-wheel"
+source = "https://github.com/bbnet90/cleaner/releases/download/0.1.1/supurge-0.1.1-py3-none-any.whl"
+sha256 = "11ec54182f364c798193335013a9a6568ab47f35c2122ecc31ee4e971e0032bc"
+executable = "supurge"
+featured = false
+
+[[module]]
+id = "water"
+title = "Su Takibi"
+description = "Bugün içilen suyu sayar (örnek modül)."
+kind = "manifest"
+source = "git+https://github.com/bbnet90/water-tracker"
+ref = "88a65c7aa46c66d5c9cc94fee8b2ad1e0786263e"
