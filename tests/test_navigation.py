@@ -169,3 +169,21 @@ def test_focused_side_block_shows_the_marker(monkeypatch):
         await p.pause()
         assert str(block.border_title) == "Şimdi çalıyor"
     run(check)
+
+
+def test_rebuild_forgets_removed_modules_but_keeps_side_blocks(monkeypatch):
+    setup(monkeypatch, ("a", "b"))
+
+    async def check(app, p):
+        side = list(app.query_one("#right").query(SideBlock))[-1]
+        section(app, "b").focus()
+        await p.press("right", "down")
+        assert app.focused is side
+        del app.entries["b"]
+        await app.rebuild_sections()
+        await p.pause()
+        assert "middle" not in app.last_blocks
+        assert app.last_blocks["right"] is side
+        await p.press("left")
+        assert app.focused is section(app, "a")
+    run(check)
