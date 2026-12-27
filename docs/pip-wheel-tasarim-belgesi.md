@@ -1,5 +1,9 @@
 # `pip-wheel` command installer tasarımı
 
+> Durum: uygulandı (`src/command_center/wheel.py`). Tasarımdan farkı: Python sürüm
+> uygunluğunu (`Requires-Python`) ayrı bir kontrol yerine pip denetler. Uymazsa kurulum
+> durur ve oluşturulan sanal ortam silinir.
+
 ## Kapsam ve sabit kararlar
 
 Cleaner'ın dağıtım paketi `supurge`, `installer = "pip-wheel"` ile yönetilen bir `kind = "command"` modülü olarak kurulur. `ref` alanı bulunamaz. `source`, `https://github.com/<owner>/<repo>/releases/download/<tag>/<file>.whl` biçiminde olmalı; katalogda 64 küçük harfli hex SHA-256 zorunludur. Kurulum, katalogdaki wheel'i indirip hash doğrulamasından sonra yeni ve izole bir venv'e kurar. Prefix düzeni `prefixes(id)/token` olur.

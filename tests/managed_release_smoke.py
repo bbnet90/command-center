@@ -45,6 +45,13 @@ def smoke(root):
     assert len(list(package_root.iterdir())) == 1
     print("After reinstall: modules.d=[todo.toml], packages/todo=[one prefix], modules.lock=present")
     assert "Persistence check" in cli("--plain")
+    if os.name != "nt":
+        cli("add", "cleaner", "--yes")
+        # Its panel is not read here: Cleaner refuses to run with a home directory inside /tmp.
+        program = configured()[0]["cleaner"].argv[0]
+        assert "0." in subprocess.check_output([program, "--version"], text=True)
+        cli("remove", "cleaner", "--yes")
+        assert not record("cleaner").exists() and not prefixes("cleaner").exists()
 
 
 if __name__ == "__main__":

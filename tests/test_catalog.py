@@ -88,6 +88,12 @@ def test_invalid_file(data):
         parse(data)
 
 
+@pytest.fixture(autouse=True)
+def low_bundled_sequence(monkeypatch):
+    """Keep these tests independent of the sequence number of the shipped catalog."""
+    monkeypatch.setattr(store, "_bundled_sequence", lambda: 1)
+
+
 def test_layers():
     snapshot = resources.files("command_center").joinpath("data", "catalog.toml")
     bundled, dropped = parse(snapshot.read_bytes(), "bundled")

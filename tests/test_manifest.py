@@ -165,5 +165,5 @@ def test_enter_runs_the_open_command_in_the_module_folder(repo):
     assert calls == [([sys.executable, "main.py"], {"env": None, "cwd": panel.cwd})]
 
 
-def test_bundled_catalog_is_unchanged_by_the_new_kind():
-    assert set(load_catalog().modules) == {"inventory", "budget", "todo"}
+def test_bundled_catalog_lists_every_published_module():
+    assert set(load_catalog().modules) == {"inventory", "budget", "todo", "cleaner", "water"}
