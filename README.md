@@ -317,7 +317,9 @@ Network requests happen when the catalog is opened, a module is installed, or an
   signature from raw.githubusercontent.com. GitHub sees your IP address, as with
   any download. Use `catalog --offline` or set `catalog_refresh = false` to stop this.
 - `command-center add <id>` downloads the module. Command modules come from
-  pinned GitHub release tarballs and are checked against a SHA-256 digest.
+  pinned GitHub release packages and are checked against a SHA-256 digest.
+  For Python wheels such as Cleaner, pip also downloads the package's
+  dependencies from PyPI; the catalog does not verify those.
   Python modules are fetched by pip or pipx from the catalog source.
   Manifest modules are fetched with git at the pinned commit.
 - `command-center update` builds or downloads the pinned revision after
@@ -381,9 +383,17 @@ With Node.js 20+ and npm on PATH, select Todo in the module catalog or run
 before confirming. Run `command-center check todo --isolated`, then open the
 dashboard and press Enter on the panel. Manual panel definitions take priority.
 
-Command modules use pinned GitHub release tarballs. Installation checks the digest,
-runs npm offline with lifecycle scripts disabled, then executes the installed
-program once to read its format-1 descriptor. Only install code you trust.
+Command modules use pinned GitHub release packages. Installation checks the digest,
+installs the package, then executes the installed program once to read its
+format-1 descriptor. Only install code you trust. There are two package types:
+
+- **npm tarball** (Todo): npm runs offline with lifecycle scripts disabled.
+- **Python wheel** (Cleaner, `command-center add cleaner`): the wheel gets its own
+  virtual environment and needs no Node.js. Dependencies come from PyPI as
+  prebuilt wheels and are not verified by the catalog. Linux and macOS only.
+  `update` does not cover this type yet: to move to a new version, run `remove`,
+  then `add`. Your own Cleaner settings are kept.
+
 Registrations live under the config directory in `modules.d`. The data directory
 holds private installations under `packages`. Todo v1.1.0 uses the same task
 list as standalone Todo in your user data directory. Removing and reinstalling

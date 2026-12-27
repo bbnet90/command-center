@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Install command modules shipped as a Python wheel (`installer = "pip-wheel"`), so `command-center add cleaner` works on Linux and macOS. The wheel is checked against its SHA-256 digest and installed in its own virtual environment.
+
+- The catalog shipped with the app now matches the signed catalog (sequence 8), so Cleaner and Water can be added without opening the catalog first.
+
 ## 0.3.0
 
 - Fix arrow key navigation: ↑/↓ scroll inside the focused block and move to the neighboring block at its edge, ←/→ return to the block last used in a column, skip empty columns and reach the optional 4th column. Every focused block now shows the `❯` marker. Focus is kept after modules are installed or moved.

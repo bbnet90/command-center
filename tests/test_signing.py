@@ -48,6 +48,12 @@ def put_cache(data, signature=None):
 
 
 @pytest.fixture(autouse=True)
+def low_bundled_sequence(monkeypatch):
+    """Keep these tests independent of the sequence number of the shipped catalog."""
+    monkeypatch.setattr(store, "_bundled_sequence", lambda: 1)
+
+
+@pytest.fixture(autouse=True)
 def owner_key(monkeypatch):
     monkeypatch.setattr(signing, "TRUSTED_KEYS", (public(OWNER).hex(),))
 
