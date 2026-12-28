@@ -131,6 +131,12 @@ async def main(argv=()) -> int:
         show_catalog(entries, result.status, mark=True, http_code=result.http_code)
     elif args.command in ("add", "remove"):
         from .installer import manage
+        if args.command == "add" and args.id not in entries:
+            # The list shipped with the app can point to an older release of the module.
+            result = catalog_store.refresh_result()
+            if result.status not in (catalog_store.Status.UPDATED, catalog_store.Status.DISABLED):
+                for row in catalog_store.footer(catalog_store.load_catalog(), result.status, result.http_code):
+                    line(row)
         return await manage(args.command, args.id, args.yes, entries)
     elif args.command in ("updates", "update", "rollback"):
         from . import updates
