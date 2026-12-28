@@ -316,7 +316,8 @@ Network requests happen when the catalog is opened, a module is installed, or an
   automatically when no module is installed) request the catalog and its
   signature from raw.githubusercontent.com. GitHub sees your IP address, as with
   any download. Use `catalog --offline` or set `catalog_refresh = false` to stop this.
-- `command-center add <id>` downloads the module. Command modules come from
+- `command-center add <id>` requests the catalog and its signature in the same way
+  (unless `catalog_refresh = false`), then downloads the module. Command modules come from
   pinned GitHub release packages and are checked against a SHA-256 digest.
   For Python wheels such as Cleaner, pip also downloads the package's
   dependencies from PyPI; the catalog does not verify those.

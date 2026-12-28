@@ -97,6 +97,7 @@ def repo(tmp_path, monkeypatch):
     return publish
 
 
+@pytest.mark.usefixtures("offline_catalog")
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX file URL")
 def test_add_uses_pinned_commit_and_remove_cleans_up(repo):
     folder = repo()
@@ -116,6 +117,7 @@ def test_add_uses_pinned_commit_and_remove_cleans_up(repo):
     assert not record("probe").exists() and not prefixes("probe").exists()
 
 
+@pytest.mark.usefixtures("offline_catalog")
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX file URL")
 @pytest.mark.parametrize("text, code", [
     (MANIFEST.replace("probe", "other"), MAIN),
@@ -128,6 +130,7 @@ def test_broken_module_is_not_registered(repo, text, code):
     assert not record("probe").exists() and not prefixes("probe").exists()
 
 
+@pytest.mark.usefixtures("offline_catalog")
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX file URL")
 def test_without_open_the_panel_cannot_choose_a_command(repo):
     repo(MANIFEST.replace('open = ["python", "main.py"]\n', ""))
@@ -135,6 +138,7 @@ def test_without_open_the_panel_cannot_choose_a_command(repo):
     assert "open" not in configured()[0]["probe"].read()
 
 
+@pytest.mark.usefixtures("offline_catalog")
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX file URL")
 def test_enter_runs_the_open_command_in_the_module_folder(repo):
     from contextlib import nullcontext

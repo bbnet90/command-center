@@ -1,5 +1,5 @@
 format = 1
-sequence = 9
+sequence = 10
 expires = 2027-06-26
 
 [[module]]
@@ -17,7 +17,7 @@ title = "Bütçe"
 description = "Aylık bütçe, gelir-gider ve günlük kullanılabilir para."
 kind = "panel"
 source = "git+https://github.com/bbnet90/budget-stream"
-ref = "8435e08ed7106c40538243c8770451831688c3cb"
+ref = "f6c4a00e34718fcca2c94e29e71f5e8825863bc2"
 featured = true
 
 [[module]]
