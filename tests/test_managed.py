@@ -149,6 +149,7 @@ def test_parallel_adds_share_one_lock(module, tmp_path, monkeypatch, capsys):
     assert not list(managed.record(module.id).parent.glob("*.lock"))
 
 
+@pytest.mark.usefixtures("offline_catalog")
 @pytest.mark.parametrize(("field", "value", "reason"), [
     ("source", "http://github.com/owner/repo/releases/download/v1/file.tgz", "kaynak HTTPS GitHub release adresi olmalı"),
     ("source", "https://example.test/owner/repo/releases/download/v1/file.tgz", "kaynak HTTPS GitHub release adresi olmalı"),

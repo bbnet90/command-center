@@ -149,6 +149,7 @@ def test_interrupt(catalog, capsys):
     assert "İşlem kesildi." in capsys.readouterr().out
 
 
+@pytest.mark.usefixtures("offline_catalog")
 @pytest.mark.parametrize(("key", "repo"), [("inventory", "home-inventory"), ("budget", "budget-stream")])
 def test_bundled_add_preview(key, repo, monkeypatch, capsys):
     import re
@@ -165,3 +166,38 @@ def test_bundled_add_preview(key, repo, monkeypatch, capsys):
     output = capsys.readouterr().out
     assert f"-m pip install git+https://github.com/bbnet90/{repo}@{ref}" in output
     assert "İşlem iptal edildi." in output
+
+@pytest.mark.parametrize("status", ["UPDATED", "OFFLINE", "UNTRUSTED", "DISABLED"])
+def test_add_downloads_the_catalog_first(status, monkeypatch, capsys):
+    from command_center import catalog_store
+    old, new = replace(ITEM, ref="a" * 40), replace(ITEM, ref="b" * 40)
+    current = {"item": old}
+
+    def refresh(*args, **kwargs):
+        if status == "UPDATED":
+            current["item"] = new
+        return catalog_store.RefreshResult(catalog_store.Status[status])
+
+    load = lambda *a, **kw: catalog_store.Catalog({"alpha": current["item"]}, None)
+    monkeypatch.setattr(catalog_store, "refresh_result", refresh)
+    monkeypatch.setattr(catalog_store, "load_catalog", load)
+    monkeypatch.setattr(installer, "load_catalog", load)
+    monkeypatch.setattr(installer.Environment, "current", lambda: ENV)
+    monkeypatch.setattr(metadata, "entry_points", lambda **kw: [])
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda _: "H")
+    assert asyncio.run(main(["add", "alpha"])) == 0
+    output = capsys.readouterr().out
+    assert (new.ref in output) == (status == "UPDATED")
+    assert (old.ref in output) == (status != "UPDATED")
+    assert ("Kaynak:" in output) == (status in ("OFFLINE", "UNTRUSTED"))
+    assert ("imzası doğrulanamadı" in output) == (status == "UNTRUSTED")
+
+
+def test_add_and_remove_without_a_catalog_request(monkeypatch, capsys):
+    from command_center import catalog_store, cli
+    monkeypatch.setattr(catalog_store, "refresh_result", lambda *a, **kw: pytest.fail("no request needed"))
+    monkeypatch.setattr(cli, "discover", lambda: {"alpha": entry("alpha", "alpha-pkg")})
+    assert asyncio.run(main(["add", "alpha", "--yes"])) == 0
+    assert "Bu modül zaten kurulu." in capsys.readouterr().out
+    assert asyncio.run(main(["remove", "other", "--yes"])) == 1

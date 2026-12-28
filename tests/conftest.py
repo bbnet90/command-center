@@ -18,6 +18,14 @@ def block_network(monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", blocked)
 
 
+@pytest.fixture
+def offline_catalog(monkeypatch):
+    """For tests that run `command-center add`: the catalog download fails as without internet."""
+    from command_center import catalog_store
+    monkeypatch.setattr(catalog_store, "refresh_result",
+                        lambda *a, **kw: catalog_store.RefreshResult(catalog_store.Status.OFFLINE))
+
+
 @pytest.fixture(autouse=True)
 def mock_mpris(monkeypatch):
     """Mock MPRIS so tests never talk to the real session bus."""
