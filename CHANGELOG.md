@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.1
+
 - `command-center add <id>` downloads the current signed catalog first, as `catalog` and `update` already do. Before, a new installation could get an older version of a module from the list shipped with the app. Without internet, or with `catalog_refresh = false`, the saved or shipped list is still used.
 
 - The catalog shipped with the app now matches the signed catalog (sequence 10): Budget installs on Android (Termux) without pydantic.
