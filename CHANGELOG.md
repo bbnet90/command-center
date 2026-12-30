@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The module list (`m`) has a line between modules, like a table.
+
 - Now Playing on Android also recognises Huawei Music, Musify and YouTube, and names the app when a player's notification has no song title. The message about Termux:API now also says that its app must be installed.
 
 - The terminal screen is cleared after the dashboard closes. After a crash it is not, so the error stays readable.

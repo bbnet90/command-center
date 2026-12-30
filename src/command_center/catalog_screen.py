@@ -30,7 +30,9 @@ class CatalogScreen(ModalScreen):
     CSS = """
     CatalogScreen { padding: 1; background: $surface; }
     CatalogScreen RichLog { height: 1fr; border: round $secondary; }
-    CatalogScreen OptionList { height: 2fr; }
+    CatalogScreen OptionList { height: 2fr; border: round $secondary; }
+    CatalogScreen OptionList:focus { border: round $accent; }
+    CatalogScreen OptionList > .option-list--separator { color: $secondary; }
     Confirmation { align: center middle; background: $background 85%; }
     Confirmation Static { width: 90%; height: auto; border: round $accent; }
     """
@@ -69,6 +71,8 @@ class CatalogScreen(ModalScreen):
             if self.update_rows.get(item.id) and self.update_rows[item.id].status == "available":
                 badge += " · güncelleme var"
             star = "★ " if item.featured else ""
+            if options.option_count:
+                options.add_option(None)  # A line between modules, so the list reads like a table.
             options.add_option(Option(Text(f"{star}{item.id} · {item.title} {badge}\n{item.summary}"),
                                       id=item.id))
         if selected in self.catalog.modules:

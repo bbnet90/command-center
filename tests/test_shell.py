@@ -613,3 +613,22 @@ def test_catalog_offline_note_starts_with_bang(monkeypatch):
             assert "! Çevrimdışı: yenilenemedi" in lines
             await p.press("escape")
     asyncio.run(exercise())
+
+
+def test_module_list_has_lines_between_modules_only(monkeypatch):
+    setup(monkeypatch, [panel("a")])
+    items = {key: Module(key, key.upper(), "Tanım", "panel", "demo-pkg") for key in ("x", "y", "z")}
+    monkeypatch.setattr(catalog_store, "load_catalog", lambda: catalog_store.Catalog(items, None))
+
+    async def exercise():
+        app = Dashboard()
+        async with app.run_test(size=(80, 40)) as p:
+            await p.press("m")
+            await p.pause()
+            options = app.screen.query_one(OptionList)
+            lines = [strip.text for strip in app.screen._compositor.render_strips()][options.region.y:options.region.bottom]
+            assert sum("───" in line for line in lines[1:-1]) == 2
+            assert options.option_count == 3
+            await p.press("down")  # The lines are skipped.
+            assert app.screen.selection() == "y"
+    asyncio.run(exercise())
