@@ -112,7 +112,11 @@ description = "Bugün içilen suyu sayar."
 kind = "manifest"
 source = "git+https://github.com/<owner>/water-tracker"
 ref = "<full 40-character commit id>"
+size = 3100
 ```
+
+`size` is optional: the download size in bytes, shown next to the description
+(`| 3.1 KB`). Include what the module downloads on its first start.
 
 **Author:** push the module to a public repository and open a pull request on
 `command-center-catalog` that adds this entry.

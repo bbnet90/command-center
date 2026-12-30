@@ -29,6 +29,20 @@ class Module:
     sha256: str | None = None
     executable: str | None = None
     data_file_env: str | None = None
+    size: int | None = None  # Download size in bytes, for display only.
+
+    @property
+    def size_label(self) -> str:
+        return f" | {format_size(self.size)}" if self.size else ""
+
+
+def format_size(size: int) -> str:
+    """1234567 -> '1.2 MB'. Decimal units, as download pages show them."""
+    value = size / 1000
+    for unit in ("KB", "MB", "GB"):
+        if round(value, 1) < 1000 or unit == "GB":
+            return f"{max(value, 0.1):.1f} {unit}"
+        value /= 1000
 
 
 def valid_source(source: str) -> bool:
@@ -96,7 +110,11 @@ def _entry(row: dict, origin: str) -> Module:
         raise ValueError("ref geçersiz")
     if not isinstance(featured, bool):
         raise ValueError("featured doğru veya yanlış olmalı")
-    return Module(panel_id, title, description, kind, source, ref, featured, origin, installer, digest, executable, variable)
+    size = row.get("size")
+    if type(size) is not int or size <= 0:
+        size = None  # Only shown to the user, so a bad value does not hide the module.
+    return Module(panel_id, title, description, kind, source, ref, featured, origin, installer, digest, executable,
+                  variable, size)
 
 
 def parse(data: bytes, origin: str = "local", *, invalid: dict[str, str] | None = None) -> tuple[dict[str, Module], int]:

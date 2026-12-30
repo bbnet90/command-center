@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The catalog shows the download size next to a module's description (`| 7.3 MB`), and again before installing, when the catalog entry has the new optional `size` field (bytes).
+
 - Add `command-center uninstall`: after a confirmation it removes the program, its modules, settings and cache. Data that modules keep (budget, items, tasks) stays. If the program cannot be removed, nothing is deleted.
 
 - A module in the left or right column whose list is empty now shows its block lines (for example how to start) instead of "Nothing to show". That message only appears when the block lines are empty too.

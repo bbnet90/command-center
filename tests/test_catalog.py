@@ -212,3 +212,41 @@ def test_mark_adds_ids():
     state.mark_seen(["alpha"])
     state.mark_seen(["beta"])
     assert state.read_seen([]) == {"alpha", "beta"}
+
+
+@pytest.mark.parametrize("size, expected", [
+    (1, "0.1 KB"), (52_300, "52.3 KB"), (999_949, "999.9 KB"), (999_999, "1.0 MB"),
+    (7_300_000_000, "7.3 GB"), (2_500_000_000_000, "2500.0 GB")])
+def test_format_size(size, expected):
+    from command_center.catalog import format_size
+    assert format_size(size) == expected
+
+
+@pytest.mark.parametrize("value, label", [
+    ("7300000000", " | 7.3 GB"), (None, ""), ("0", ""), ("-5", ""), ("true", ""), ('"7 GB"', ""), ("1.5", "")])
+def test_size_is_optional_and_a_bad_value_does_not_hide_the_module(value, label):
+    from command_center.catalog import parse
+    row = 'format = 1\n[[module]]\nid = "a"\ntitle = "A"\ndescription = "d"\nkind = "panel"\nsource = "demo"\n'
+    modules, dropped = parse((row + (f"size = {value}\n" if value else "")).encode())
+    assert dropped == 0 and modules["a"].size_label == label
+
+
+def test_size_is_shown_in_the_catalog_list_and_before_installing(monkeypatch, capsys):
+    import asyncio
+    from types import SimpleNamespace
+    from command_center import cli, installer
+    from command_center.catalog import Module
+    item = Module("a", "A", "Kısa açıklama", "panel", "demo", size=7_300_000_000)
+    catalog = SimpleNamespace(modules={"a": item}, invalid={})
+    monkeypatch.setattr(cli.catalog_store, "load_catalog", lambda: catalog)
+    monkeypatch.setattr(cli.catalog_store, "footer", lambda *a: [])
+    cli.show_catalog({})
+    assert "  Kısa açıklama | 7.3 GB\n" in capsys.readouterr().out
+    rows = []
+
+    async def decline():
+        return False
+
+    asyncio.run(installer.manage("add", "a", False, {}, emit=lambda text, **_: rows.append(text),
+                                 confirm=decline, catalog=catalog))
+    assert "A | 7.3 GB" in rows

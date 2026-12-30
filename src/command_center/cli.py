@@ -21,7 +21,7 @@ def show_catalog(entries, status=None, *, mark=False, http_code=None):
             label += " · güncelleme var"
         star = "★ " if item.featured else ""
         line(f"{star}{item.id} · {item.title} · {item.kind} {label}".rstrip())
-        line(f"  {item.description}")
+        line(f"  {item.description}{item.size_label}")
     for row in catalog_store.footer(catalog, status, http_code):
         line(row)
     if mark:

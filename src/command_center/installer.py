@@ -200,7 +200,7 @@ async def manage(action, key, yes, entries, *, env=None, runner=None, emit=line,
                 emit(f"Kurulum dizini: {prefixes(key)}", plain=True)
             else:
                 operation = plan(env, module=item)
-            emit(item.title, plain=True)
+            emit(item.title + item.size_label, plain=True)
             emit(item.source, plain=True)
             emit(item.sha256 or item.ref or "sürüme sabitlenmemiş", plain=True)
         else:
