@@ -171,10 +171,27 @@ async def test_android_reads_the_music_notification(termux):
     ("com.google.android.apps.youtube.music", True), ("org.videolan.vlc", True),
     ("com.whatsapp", False), ("com.zhiliaoapp.musically", False), ("com.termux", False), (None, False)])
 def test_android_ignores_other_notifications(package, found):
-    rows = json.dumps([{**SONG, "packageName": package}, "junk", {**SONG, "title": " "}])
-    result = now_playing._parse_notifications(rows)
-    # The last row is a music app without a title, so it never counts.
+    result = now_playing._parse_notifications(json.dumps([{**SONG, "packageName": package}, "junk"]))
     assert (result is not None) is found
+
+
+@pytest.mark.parametrize("package, app", [
+    ("com.huawei.music", "Huawei Müzik"), ("com.android.mediacenter", "Huawei Müzik"),
+    ("com.gokadzev.musify", "Musify"), ("com.gokadzev.musify.fdroid", "Musify"),
+    ("com.google.android.youtube", "YouTube")])
+def test_android_app_names(package, app):
+    result = now_playing._parse_notifications(json.dumps([{**SONG, "packageName": package}]))
+    assert (result.title, result.artist, result.app) == ("Şarkı", "Sanatçı", app)
+
+
+def test_android_prefers_a_titled_song_then_a_player_then_youtube():
+    video = {"packageName": "com.google.android.youtube", "title": "Yeni video", "content": ""}
+    silent = {"packageName": "com.huawei.music", "title": "", "content": None}
+    parse = lambda *rows: now_playing._parse_notifications(json.dumps(rows))
+    assert parse(video, silent, SONG).title == "Şarkı"
+    assert parse(video, silent).format_lines() == ["♪ şarkı adı alınamıyor", "   Uygulama: Huawei Müzik"]
+    assert parse(video).title == "Yeni video"
+    assert parse({**video, "title": " "}) is None
 
 
 async def test_android_says_what_is_missing(termux, monkeypatch, tmp_path):

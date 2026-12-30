@@ -26,9 +26,14 @@ _IS_LINUX = sys.platform.startswith("linux")
 _MPRIS_TIMEOUT = 3.0
 _TERMUX_TIMEOUT = 20.0  # Termux:API itself waits up to 15 seconds for the notification access.
 # Android does not say which notifications belong to a player, so go by the package name.
-_MUSIC_APP = re.compile(r"music(?!ally)|player|audio|podcast|spotify|soundcloud|deezer|tidal|fizy|muud|vlc")
+_MUSIC_APP = re.compile(r"music(?!ally)|player|audio|podcast|spotify|soundcloud|deezer|tidal|fizy|muud|vlc|musify|mediacenter")
+# Also posts notifications about new videos, so it only counts when no music app does.
+_VIDEO_APP = re.compile(r"[.]youtube$")
 _APP_NAMES = {"com.spotify.music": "Spotify", "com.google.android.apps.youtube.music": "YouTube Music",
-              "org.videolan.vlc": "VLC", "com.sec.android.app.music": "Samsung Music"}
+              "org.videolan.vlc": "VLC", "com.sec.android.app.music": "Samsung Music",
+              "com.huawei.music": "Huawei Müzik", "com.android.mediacenter": "Huawei Müzik",
+              "com.gokadzev.musify": "Musify", "com.gokadzev.musify.fdroid": "Musify",
+              "com.google.android.youtube": "YouTube"}
 # One session-bus connection, reused across refreshes, and the event loop that owns it.
 _bus = None
 _bus_loop = None
@@ -320,16 +325,24 @@ def _parse_notifications(output: str) -> Optional[NowPlaying]:
         rows = None
     if not isinstance(rows, list):  # Termux:API answers with an API_ERROR object without the access.
         raise Unavailable("now_playing_no_access")
+    found = []
     for row in rows:
-        if not isinstance(row, dict):
+        if not isinstance(row, dict) or not isinstance(row.get("packageName"), str):
             continue
-        package, title, content = (row.get(key) for key in ("packageName", "title", "content"))
-        if (isinstance(package, str) and _MUSIC_APP.search(package.lower())
-                and isinstance(title, str) and clean(title).strip()):
-            return NowPlaying(title=" ".join(clean(title).split()),
-                              artist=" ".join(clean(content).split()) if isinstance(content, str) else "",
-                              app=_APP_NAMES.get(package, clean(package)), position_us=0, length_us=0)
-    return None
+        package = row["packageName"]
+        title, content = (" ".join(clean(value).split()) if isinstance(value, str) else ""
+                          for value in (row.get("title"), row.get("content")))
+        music = _MUSIC_APP.search(package.lower())
+        if not music and not (title and _VIDEO_APP.search(package.lower())):
+            continue
+        if not title:  # Some players draw their own notification, which carries no text.
+            title, content = content or "şarkı adı alınamıyor", ""
+            rank = 1
+        else:
+            rank = 0 if music else 2
+        found.append((rank, NowPlaying(title=title, artist=content, app=_APP_NAMES.get(package, clean(package)),
+                                       position_us=0, length_us=0)))
+    return min(found, key=lambda item: item[0])[1] if found else None
 
 
 async def _get_android_info() -> Optional[NowPlaying]:

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Now Playing on Android also recognises Huawei Music, Musify and YouTube, and names the app when a player's notification has no song title. The message about Termux:API now also says that its app must be installed.
+
 - The terminal screen is cleared after the dashboard closes. After a crash it is not, so the error stays readable.
 
 - Now Playing works on Android (Termux) through Termux:API: it shows the title, artist and app from the music app's notification. The block says what is missing when Termux:API or its notification access is not there.
