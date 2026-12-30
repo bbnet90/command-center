@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The terminal screen is cleared after the dashboard closes. After a crash it is not, so the error stays readable.
+
 - Now Playing works on Android (Termux) through Termux:API: it shows the title, artist and app from the music app's notification. The block says what is missing when Termux:API or its notification access is not there.
 
 - The Now Playing block is only as tall as its text plus one empty line above and below, and leaves out the progress bar when the player does not report a length.

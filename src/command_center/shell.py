@@ -4,10 +4,12 @@ import shlex
 import signal
 import sys
 import threading
+from contextlib import suppress
 from threading import current_thread, main_thread
 from datetime import datetime
 
 from rich.cells import cell_len
+from rich.console import Console
 from rich.text import Text
 from .background import background
 from textual.app import App, ComposeResult, SuspendNotSupported
@@ -866,6 +868,9 @@ def run_dashboard():
     finally:
         for sig, handler in previous.items():
             signal.signal(sig, handler)
+    if not app.return_code:  # After a crash the error stays readable.
+        with suppress(OSError):  # The terminal itself may be gone (SIGHUP).
+            Console().clear()  # Does nothing when the output is not a terminal.
     # Third-party code can explicitly create a non-daemon thread. The terminal
     # and signal handlers are restored before bypassing its interpreter join.
     if any(not thread.daemon and thread not in original_threads

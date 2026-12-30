@@ -1,6 +1,10 @@
 """Terminal exit and startup tests using Textual's run_test()."""
 import asyncio
+import os
 import signal
+import subprocess
+import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -91,3 +95,44 @@ async def test_shutdown_during_package_operation(monkeypatch):
         assert not app.shutdown_started
         # The quit_prompt should be set
         assert app.quit_prompt
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs a pseudo-terminal")
+@pytest.mark.parametrize("crash", [False, True])
+def test_screen_is_cleared_after_quitting_but_not_after_a_crash(tmp_path, crash):
+    import pty
+    import select
+    config_dir().mkdir(parents=True)
+    (config_dir() / "config.toml").write_text("catalog_refresh=false")
+    code = "from command_center import shell\n"
+    if crash:
+        code += "def fail(self): raise RuntimeError('boom')\nshell.Dashboard.action_help = fail\n"
+    code += "shell.discover = lambda *a: {}\nshell.Dashboard.action_modules = lambda self: None\nshell.run_dashboard()\n"
+    env = {**os.environ, "TERM": "xterm-256color", "COLUMNS": "100", "LINES": "30",
+           "PYTHONPATH": str(Path(__file__).parents[1] / "src")}
+    master, slave = pty.openpty()
+    proc = subprocess.Popen([sys.executable, "-c", code], stdin=slave, stdout=slave, stderr=slave,
+                            env=env, cwd=tmp_path, start_new_session=True)
+    os.close(slave)
+    output, sent, deadline = b"", 0, time.monotonic() + 30
+    try:
+        while time.monotonic() < deadline:
+            if select.select([master], [], [], .3)[0]:
+                try:
+                    chunk = os.read(master, 65536)
+                except OSError:
+                    break
+                if not chunk:
+                    break
+                output += chunk
+            elif proc.poll() is not None:
+                break
+            elif b"\x1b[?1049h" in output and time.monotonic() - sent > 2:
+                os.write(master, b"?" if crash else b"q")
+                sent = time.monotonic()
+        assert proc.wait(timeout=5) == 0
+    finally:
+        proc.kill()
+        os.close(master)
+    after = output.rpartition(b"\x1b[?1049l")[2]
+    assert (b"\x1b[2J" in after) is not crash
+    assert (b"boom" in after) is crash
