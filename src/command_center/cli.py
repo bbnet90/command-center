@@ -40,6 +40,7 @@ COMMANDS = {
     "new": ("<id> [--dir YOL]", "Yeni bir modül projesi oluştur.", ("new ornek", "new ornek --dir ./panelim")),
     "llm": ("", "Model sağlayıcılarını ve seçimi göster.", ("llm", "llm > modeller.txt")),
     "doctor": ("", "Çevrimdışı tanılama raporu yaz.", ("doctor", "doctor > rapor.txt")),
+    "uninstall": ("[--yes]", "Command Center'ı ve dosyalarını kaldır.", ("uninstall", "uninstall --yes")),
 }
 
 
@@ -90,6 +91,8 @@ async def main(argv=()) -> int:
             sub.add_argument("--offline", action="store_true")
         elif name == "updates":
             pass
+        elif name == "uninstall":
+            sub.add_argument("--yes", action="store_true")
         elif name == "update":
             sub.add_argument("id", nargs="?")
             sub.add_argument("--all", action="store_true")
@@ -122,6 +125,9 @@ async def main(argv=()) -> int:
     if args.command == "doctor":
         from .diagnostics import report
         return report(entries)
+    if args.command == "uninstall":
+        from .uninstall import uninstall
+        return await uninstall(args.yes, entries)
     if args.command == "check":
         from .check import check
         return check(entries, args.id, isolated=args.isolated)

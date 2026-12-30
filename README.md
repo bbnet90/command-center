@@ -21,6 +21,12 @@ select a panel, press Enter to inspect the source and installation command,
 then press y to confirm. A verified panel appears immediately. Redirected
 input or output and `command-center --plain` select the static snapshot.
 
+## Uninstall
+
+`command-center uninstall` removes the program, its modules, settings and cache.
+It lists what will be deleted and asks first. Data that modules keep (budget,
+items, tasks) stays.
+
 ## Dashboard keys
 
 | Key | Action |

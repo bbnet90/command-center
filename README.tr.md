@@ -12,6 +12,12 @@ Bu sürümün kaynak kodunu indirdiysen proje klasöründe `pipx install .`
 Enter ile kaynağı ve komutu incele, y ile kurulumu onayla.
 `command-center --plain` terminale tek bir özet yazar.
 
+## Kaldırma
+
+`command-center uninstall` programı, modüllerini, ayarlarını ve önbelleğini
+kaldırır. Önce silinecekleri listeler ve onay ister. Bütçe, eşya ve görev
+kayıtların korunur.
+
 ## Tuşlar
 
 | Tuş | İşlem |
