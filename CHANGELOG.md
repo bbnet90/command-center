@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A module in the left or right column whose list is empty now shows its block lines (for example how to start) instead of "Nothing to show". That message only appears when the block lines are empty too.
+
 ## 0.4.1
 
 - `command-center add <id>` downloads the current signed catalog first, as `catalog` and `update` already do. Before, a new installation could get an older version of a module from the list shipped with the app. Without internet, or with `catalog_refresh = false`, the saved or shipped list is still used.

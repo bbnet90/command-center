@@ -92,8 +92,8 @@ bağlayıcı olmayan bir öneridir; bu aşamada zamanlayıcıya bağlanmaz.
 
 Dashboard, listesi olan modülün bloğunda blok satırları yerine listeyi gösterir:
 her satır tek satırdır, done için [x] / [ ] işareti konur, value sağa hizalanır.
-Liste okunamazsa blok satırları gösterilir; boş liste "Gösterilecek bir şey yok."
-yazar.
+Liste boşsa veya okunamazsa blok satırları gösterilir; onlar da boşsa
+"Gösterilecek bir şey yok." yazar.
 
 **Salt okunur kuralı:** Blok veya liste okunurken modül hiçbir dosya, dizin,
 veritabanı ya da yapılandırma oluşturmamalı/değiştirmemeli; arka plan işi veya

@@ -127,8 +127,8 @@ accepted, with text limited to 300 characters and value to 40. When output is
 clipped, the final row is the truncation notice. A malformed row rejects the
 whole list. The dashboard shows a module's list in its block instead of the block
 lines: one row per line, `[x]`/`[ ]` for `done`, `value` right-aligned. If the
-list cannot be read, the block lines are shown; an empty list says there is
-nothing to show.
+list is empty or cannot be read, the block lines are shown; if those are empty
+too, the block says there is nothing to show.
 
 ## Configuration
 

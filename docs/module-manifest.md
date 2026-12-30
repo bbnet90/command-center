@@ -73,7 +73,8 @@ Save data in the user's data folder (for example `~/.local/share/<module>`),
 never in the module's own folder: that folder is deleted when the module is removed.
 
 If `panel` fails, the dashboard says the module cannot be reached, or keeps the
-last good data and marks it old. If only `list` fails, the panel lines are shown instead.
+last good data and marks it old. If only `list` fails or
+has no rows, the panel lines are shown instead.
 
 ## 3. Try your module before publishing
 

@@ -107,12 +107,13 @@ def test_broken_list_falls_back_to_block_lines(monkeypatch):
 
 
 @pytest.mark.parametrize("column", ["left", "right"])
-@pytest.mark.parametrize("rows, expected", [
-    ([], None),
-    ([{"text": "Süt al"}], ["Süt al"]),
+@pytest.mark.parametrize("lines, rows, expected", [
+    (["blok satırı"], [{"text": "Süt al"}], ["Süt al"]),
+    (["blok satırı"], [], ["blok satırı"]),
+    ([], [], None),
 ])
-def test_side_column_shows_list_or_empty_message(monkeypatch, column, rows, expected):
-    setup(monkeypatch, [entry("todo", lambda: {"title": "T", "lines": ["blok satırı"]})],
+def test_side_column_shows_list_then_block_lines_then_empty_message(monkeypatch, column, lines, rows, expected):
+    setup(monkeypatch, [entry("todo", lambda: {"title": "T", "lines": lines})],
           [entry("todo", lambda: {"rows": rows})])
     state.save(placements={"todo": column})
 

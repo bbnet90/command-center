@@ -318,11 +318,8 @@ class Section(VerticalScroll):
             if event.data is not None:
                 self.items = items
             self.caption = clean(data["title"])
-            # An empty list in a side column says so, even if the module also has block lines.
-            if self.column != "middle" and self.items == []:
-                self.rows = [messages.text("empty")]
-            else:
-                self.rows = data["lines"] or [messages.text("empty")]
+            # Also shown in side columns when the list is empty: the lines may say how to start.
+            self.rows = data["lines"] or [messages.text("empty")]
         self.app.clock()
         self.redraw()
 
