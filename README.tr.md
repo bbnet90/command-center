@@ -22,6 +22,12 @@ Müzik uygulamasının bildirimindeki şarkı, sanatçı ve uygulama adı göste
 Android süreyi bu yoldan vermez. Command Center diğer bildirimleri göstermez,
 kaydetmez ve hiçbir yere göndermez.
 
+## Güncelleme
+
+Modüller ekranının (`m`) ilk satırı Command Center'ın kendisidir: kurulu sürümü,
+güncel olup olmadığını, yeni sürümü ve boyutunu gösterir. Enter veya `u` ile
+güncelle, sonra uygulamayı kapatıp yeniden aç.
+
 ## Kaldırma
 
 `command-center uninstall` programı, modüllerini, ayarlarını ve önbelleğini

@@ -14,6 +14,10 @@ def show_catalog(entries, status=None, *, mark=False, http_code=None):
     catalog = catalog_store.load_catalog()
     seen = state.read_seen(catalog.modules)
     from .updates import check_updates
+    from .selfupdate import describe
+    badge, detail = describe(catalog.app)
+    line(f"command-center · Command Center {badge}".rstrip())
+    line(f"  {detail}")
     update_status = {row.id: row.status for row in check_updates(entries, catalog)}
     for item in sorted(catalog.modules.values(), key=lambda m: (not m.featured, m.id)):
         label = "kurulu" if item.id in entries else "yeni" if item.id not in seen else ""

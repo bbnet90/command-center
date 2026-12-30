@@ -157,6 +157,30 @@ def parse(data: bytes, origin: str = "local", *, invalid: dict[str, str] | None 
     return modules, len(rows) - len(modules)
 
 
+@dataclass(frozen=True)
+class AppRelease:
+    """The Command Center release that a signed catalog offers."""
+    version: str
+    ref: str
+    size: int | None = None
+
+    @property
+    def size_label(self) -> str:
+        return f" | {format_size(self.size)}" if self.size else ""
+
+
+def app_release(data: bytes) -> AppRelease | None:
+    """The optional [app] table; None when missing or malformed."""
+    row = tomllib.loads(data.decode("utf-8")).get("app")
+    if not isinstance(row, dict):
+        return None
+    version, ref, size = row.get("version"), row.get("ref"), row.get("size")
+    if (not isinstance(version, str) or not re.fullmatch(r"[0-9]{1,4}([.][0-9]{1,4}){1,3}", version)
+            or not isinstance(ref, str) or not COMMIT.fullmatch(ref)):
+        return None
+    return AppRelease(version, ref, size if type(size) is int and size > 0 else None)
+
+
 def metadata(data: bytes) -> tuple[int | None, date | None]:
     """Sequence number and expiry date a signed catalog carries; None when missing or malformed."""
     document = tomllib.loads(data.decode("utf-8"))

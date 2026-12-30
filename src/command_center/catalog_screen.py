@@ -5,8 +5,10 @@ from textual.screen import ModalScreen
 from textual.widgets import OptionList, RichLog, Static
 from textual.widgets.option_list import Option
 
-from . import catalog_store, installer, state, updates
+from . import catalog_store, installer, selfupdate, state, updates
 from .text import clean
+
+APP = "@app"  # The Command Center row. Never a module ID: those cannot contain "@".
 
 
 class Confirmation(ModalScreen):
@@ -66,19 +68,20 @@ class CatalogScreen(ModalScreen):
         options = self.query_one(OptionList)
         selected = self.selection()
         options.clear_options()
+        badge, detail = selfupdate.describe(self.catalog.app)
+        options.add_option(Option(Text(f"command-center · Command Center {badge}".rstrip() + f"\n{detail}"), id=APP))
         for item in sorted(self.catalog.modules.values(), key=lambda m: (not m.featured, m.id)):
             badge = "kurulu" if item.id in self.entries else "yeni" if item.id not in self.seen else ""
             if self.update_rows.get(item.id) and self.update_rows[item.id].status == "available":
                 badge += " · güncelleme var"
             star = "★ " if item.featured else ""
-            if options.option_count:
-                options.add_option(None)  # A line between modules, so the list reads like a table.
+            options.add_option(None)  # A line between modules, so the list reads like a table.
             options.add_option(Option(Text(f"{star}{item.id} · {item.title} {badge}\n{item.summary}"),
                                       id=item.id))
-        if selected in self.catalog.modules:
+        if selected == APP or selected in self.catalog.modules:
             options.highlighted = options.get_option_index(selected)
         elif options.option_count:
-            options.highlighted = 0
+            options.highlighted = min(1, options.option_count - 1)  # The first module.
         # The first footer line names the source; every further line is a problem note.
         lines = list(catalog_store.footer(self.catalog, self.result.status, self.result.http_code))
         lines[1:] = ["! " + line for line in lines[1:]]
@@ -113,7 +116,9 @@ class CatalogScreen(ModalScreen):
 
     def on_option_list_option_selected(self, event):
         key = event.option.id
-        if key not in self.entries:
+        if key == APP:
+            asyncio.create_task(self.start("self-update", key))
+        elif key not in self.entries:
             asyncio.create_task(self.start("add", key))
 
     def action_remove(self):
@@ -123,6 +128,9 @@ class CatalogScreen(ModalScreen):
 
     def action_update(self):
         key = self.selection()
+        if key == APP:
+            asyncio.create_task(self.start("self-update", key))
+            return
         row = self.update_rows.get(key)
         if row and row.status == "available":
             asyncio.create_task(self.start("update", key))
@@ -170,7 +178,10 @@ class CatalogScreen(ModalScreen):
             return await self.runner(argv, emit=emit, **kwargs)
 
         try:
-            if action in ("update", "rollback"):
+            if action == "self-update":
+                if await selfupdate.update(catalog.app, run, emit, confirm):
+                    self.populate()
+            elif action in ("update", "rollback"):
                 if action == "update":
                     row = self.update_rows.get(key)
                     if row is None or row.status != "available":

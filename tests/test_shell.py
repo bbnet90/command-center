@@ -235,7 +235,7 @@ def test_catalog_flow(monkeypatch, install_venv):
             modal = app.screen
             await p.pause()
             assert modal.result.status == catalog_store.Status.DISABLED
-            assert "yeni" in modal.query_one(OptionList).get_option_at_index(0).prompt.plain
+            assert "yeni" in modal.query_one(OptionList).get_option("demo").prompt.plain
             await p.press("enter")
             await until(lambda: isinstance(app.screen, Confirmation))
             await p.press("n")
@@ -627,8 +627,8 @@ def test_module_list_has_lines_between_modules_only(monkeypatch):
             await p.pause()
             options = app.screen.query_one(OptionList)
             lines = [strip.text for strip in app.screen._compositor.render_strips()][options.region.y:options.region.bottom]
-            assert sum("───" in line for line in lines[1:-1]) == 2
-            assert options.option_count == 3
+            assert sum("───" in line for line in lines[1:-1]) == 3
+            assert options.option_count == 4  # Command Center and the three modules
             await p.press("down")  # The lines are skipped.
             assert app.screen.selection() == "y"
     asyncio.run(exercise())

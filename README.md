@@ -31,6 +31,12 @@ The title, artist and app come from the music app's notification; Android does
 not give the length this way. Command Center does not show, store or send any
 other notification.
 
+## Update
+
+The first row of the module list (`m`) is Command Center itself: the installed
+version, whether it is current, the new version and its size. Press Enter or `u`
+to update, then close the app and open it again.
+
 ## Uninstall
 
 `command-center uninstall` removes the program, its modules, settings and cache.
@@ -362,6 +368,16 @@ last good list. Each signed catalog also carries a `sequence` number and an
 (a replay of an older signed catalog) or past its expiry date is rejected. The cached
 catalog is verified again each time it is loaded. The bundled snapshot ships
 inside the package and is not signed.
+
+An optional table offers a Command Center release to installed apps. `ref` is the
+full commit ID and `size` the download in bytes:
+
+```toml
+[app]
+version = "0.4.2"
+ref = "<full 40-character commit id>"
+size = 200000
+```
 
 Maintainer workflow, on your own computer (`tools/catalog_sign.py` is not part of the app):
 

@@ -9,7 +9,7 @@ from urllib import request
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 
-from .catalog import MAX_BYTES, Module, metadata, parse
+from .catalog import MAX_BYTES, AppRelease, Module, app_release, metadata, parse
 from .config import refresh_enabled
 from .paths import cache_dir, config_dir
 from .signing import SIGNATURE_MAX_BYTES, verify
@@ -111,16 +111,19 @@ class Catalog:
     modules: dict[str, Module]
     age_days: int | None
     invalid: dict[str, str] = field(default_factory=dict)
+    app: AppRelease | None = None
 
 
 def load_catalog(clock=time.time) -> Catalog:
     age = None
     invalid = {}
+    app = None
     try:
         data, mtime, sequence = _verified_cache()
         if sequence < _bundled_sequence():
             raise ValueError("önbellek çatıyla gelen listeden eski")
         modules, _ = parse(data, "remote", invalid=invalid)
+        app = app_release(data)  # Only from a signed catalog, never from a local one.
         age = max(0, int((clock() - mtime) // 86400))
     except (OSError, ValueError, RecursionError):
         snapshot = resources.files("command_center").joinpath("data", "catalog.toml")
@@ -134,7 +137,7 @@ def load_catalog(clock=time.time) -> Catalog:
         invalid.update(local_invalid)
     except (OSError, ValueError, RecursionError):
         pass
-    return Catalog(modules, age, {key: reason for key, reason in invalid.items() if key not in modules})
+    return Catalog(modules, age, {key: reason for key, reason in invalid.items() if key not in modules}, app)
 
 
 def footer(catalog, status=None, http_code=None):

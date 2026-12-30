@@ -237,7 +237,7 @@ def test_size_is_shown_in_the_catalog_list_and_before_installing(monkeypatch, ca
     from command_center import cli, installer
     from command_center.catalog import Module
     item = Module("a", "A", "Kısa açıklama", "panel", "demo", size=7_300_000_000)
-    catalog = SimpleNamespace(modules={"a": item}, invalid={})
+    catalog = SimpleNamespace(modules={"a": item}, invalid={}, app=None)
     monkeypatch.setattr(cli.catalog_store, "load_catalog", lambda: catalog)
     monkeypatch.setattr(cli.catalog_store, "footer", lambda *a: [])
     cli.show_catalog({})
