@@ -43,7 +43,7 @@ kayıtların korunur.
 | ↑ ↓ / PageUp PageDown | Odaktaki bloğu kaydır |
 | w a s d | Odaktaki yan bloğu veya sabitlenmiş paneli yeniden boyutlandır |
 | r / R | Seçili paneli veya tüm panelleri yenile |
-| [ / ] | Paneli sütun içinde yukarı / aşağı taşı |
+| + | Paneli sütun içinde bir aşağı taşı; en alttaysa başa geçer |
 | Enter | Panelin programını aç |
 | t | Temayı değiştir |
 | o | Tercihler: tema, dil (Türkçe / English), modül yerleşimi, çıkış |

@@ -50,7 +50,7 @@ class KeyHelp(ModalScreen):
             "PgUp / PgDn · Blok içinde sayfa kaydır\n"
             "w a s d · Seçili bloğun boyutunu değiştir\n"
             "r / R · Paneli / tümünü yenile\n"
-            "[ / ] · Paneli yukarı / aşağı taşı\n"
+            "+ · Paneli bir aşağı taşı (en alttaysa başa)\n"
             "t · Temayı değiştir\n"
             "o · Tercihler (tema, dil, çıkış)\n"
             "Enter · Paneli aç\n"
@@ -483,8 +483,7 @@ class Dashboard(App):
     BINDINGS = [
         ("question_mark", "help", "Yardım"),
         ("m", "modules", "Modüller"),
-        ("left_square_bracket", "move(-1)", "Yukarı"),
-        ("right_square_bracket", "move(1)", "Aşağı"),
+        ("plus", "move_down", "Aşağı taşı"),
         ("t", "cycle_theme", "Tema"),
         ("o", "preferences", "Tercihler"),
         ("r", "refresh", "Yenile"),
@@ -755,19 +754,26 @@ class Dashboard(App):
         if self.screen is self.base_screen:
             self.push_screen(PreferencesScreen())
 
-    def action_move(self, delta):
+    def action_move_down(self):
+        """Swap the focused module with the one below it; from the bottom it goes to the top."""
         section = self.focused
         if section not in self.sections:
             return
         group = self.column_sections(section.column)
-        target = group.index(section) + delta
-        if 0 <= target < len(group):
-            neighbor = group[target]
-            section.parent.move_child(section, before=neighbor if delta < 0 else None,
-                                      after=neighbor if delta > 0 else None)
-            i, j = self.sections.index(section), self.sections.index(neighbor)
-            self.sections[i], self.sections[j] = neighbor, section
-            state.save(order=[s.key for s in self.sections])
+        if len(group) < 2:
+            return
+        places = [self.sections.index(s) for s in group]
+        index = group.index(section)
+        if index + 1 < len(group):
+            section.parent.move_child(section, after=group[index + 1])
+            group[index], group[index + 1] = group[index + 1], section
+        else:
+            section.parent.move_child(section, before=group[0])
+            group.insert(0, group.pop())
+        for place, moved in zip(places, group):  # The other columns keep their order.
+            self.sections[place] = moved
+        state.save(order=[s.key for s in self.sections])
+        self.call_after_refresh(section.scroll_visible)
 
     def action_modules(self):
         from .catalog_screen import CatalogScreen

@@ -53,7 +53,7 @@ items, tasks) stays.
 | PageUp PageDown | Scroll one page inside the focused block |
 | w a s d | Resize the focused side block or pinned panel (height / width) |
 | r / R | Refresh the focused panel / all panels |
-| [ / ] | Move the focused panel earlier / later within its column |
+| + | Move the focused panel one place down in its column; from the bottom it goes to the top |
 | Enter | Open the focused panel's optional program |
 | t | Cycle six fixed color themes |
 | o | Preferences: theme, language (Turkish / English), module placement, quit |

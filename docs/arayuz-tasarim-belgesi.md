@@ -25,14 +25,14 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
 **Orta sütun (özel):**
 - Eski liste mantığında çalışır.
 - Yeni eklenen modüller listenin altına gelir.
-- Modüller yukarı ve aşağı taşınabilir (`[` ve `]`). Bu, mevcut sıralama davranışıyla aynıdır.
+- `+` seçili modülü bir alttakiyle yer değiştirir; en alttaki başa geçer.
 - Modüllerin boyutu değişmez.
 - Yan sütunlar genişlediğinde orta sütun daralır, küçüldüğünde genişler.
 
 ## 3. Modül yerleştirme
 
 - Modüller sol, sağ ve (açıksa) 4. sütun arasında taşınabilir.
-- **Taşıma Tercihler'den yapılır** (Enes kararı, Stage 6): `o` → Yerleşim. Modül seçilir, ←→ ile Sol / Orta / Sağ sütuna atanır. Ayrı bir taşıma tuşu yoktur. Bir sütunun içindeki sıra `[` ve `]` ile değişir. Yan sütundaki paneller sütun yüksekliğini eşit paylaşır, `w/a/s/d` ile boyutlandırılır (şimdilik kaydedilmez).
+- **Taşıma Tercihler'den yapılır** (Enes kararı, Stage 6): `o` → Yerleşim. Modül seçilir, ←→ ile Sol / Orta / Sağ sütuna atanır. Ayrı bir taşıma tuşu yoktur. Bir sütunun içindeki sıra `+` ile değişir. Yan sütundaki paneller sütun yüksekliğini eşit paylaşır, `w/a/s/d` ile boyutlandırılır (şimdilik kaydedilmez).
 - "Şimdi çalıyor" ve "yapay zeka" blokları da diğer modüller gibi taşınabilir. Sağdan sola ya da tersine geçebilirler.
 - Varsayılan düzen ilk açılışta şu şekildedir: sol sütunda todo, sağda şimdi çalıyor ve altında yapay zeka. Bu düzen sonradan tamamen değiştirilebilir.
 - **Yapay zeka bloğu bir modüldür.** Blok, Tercihler'den açılmadıkça ve bir model bağlı olmadıkça görünmez.

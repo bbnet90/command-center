@@ -1,4 +1,6 @@
 import asyncio
+
+import pytest
 from importlib import metadata
 from types import SimpleNamespace
 
@@ -72,12 +74,12 @@ def test_region_keys_reach_pinned_blocks_and_move_stays_in_column(monkeypatch):
             c.focus()
             await p.press("left")
             assert app.focused is a
-            await p.press("right_square_bracket")
+            await p.press("plus")
             assert [s.key for s in app.sections] == ["b", "a", "c"]
             assert [s.key for s in app.column_sections("left")] == ["b", "a"]
             assert state.preferences()["order"] == ["b", "a", "c"]
-            await p.press("right_square_bracket")
-            assert [s.key for s in app.sections] == ["b", "a", "c"]
+            await p.press("plus")  # From the bottom of its column back to the top.
+            assert [s.key for s in app.sections] == ["a", "b", "c"]
             await p.press("right", "right")
             assert isinstance(app.focused, type(app.query_one("#right").query("SideBlock").first()))
     asyncio.run(exercise())
@@ -120,4 +122,45 @@ def test_layout_window_without_modules_shows_message(monkeypatch):
             await p.press("left", "right", "up", "down")
             await p.press("escape")
             assert app.screen is app.base_screen
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("column", ["left", "middle", "right"])
+def test_plus_moves_a_module_down_and_from_the_bottom_to_the_top(monkeypatch, column):
+    """The order on the screen, in the app and after a restart must agree."""
+    setup(monkeypatch, ("a", "b", "c", "d"))
+    state.save(placements={key: column for key in "acd"} | {"b": "left" if column == "middle" else "middle"})
+
+    async def exercise():
+        app = Dashboard()
+        async with app.run_test(size=(120, 50)) as p:
+            await until(lambda: all(s.data for s in app.sections))
+            moved = next(s for s in app.sections if s.key == "a")
+            moved.focus()
+            for expected in ("cad", "cda", "acd", "cad"):
+                await p.press("+")
+                await p.pause()
+                shown = sorted(app.column_sections(column), key=lambda s: s.region.y)
+                assert "".join(s.key for s in shown) == expected
+                assert "".join(s.key for s in app.column_sections(column)) == expected
+                assert app.focused is moved
+            assert app.sections[1].key == "b"  # The other column is left alone.
+        assert "".join(s.key for s in Dashboard().column_sections(column)) == "cad"
+    asyncio.run(exercise())
+
+
+def test_plus_does_nothing_for_a_single_module_or_another_block_and_brackets_are_gone(monkeypatch):
+    setup(monkeypatch, ("a", "b"))
+    state.save(placements={"a": "left"})
+
+    async def exercise():
+        app = Dashboard()
+        async with app.run_test(size=(120, 50)) as p:
+            await until(lambda: all(s.data for s in app.sections))
+            app.sections[0].focus()
+            await p.press("+")
+            app.query_one("#right").query("SideBlock").first().focus()
+            await p.press("+")
+            assert [s.key for s in app.sections] == ["a", "b"] and "order" not in state.preferences()
+        assert not {key for key in app._bindings.key_to_bindings if "bracket" in key}
     asyncio.run(exercise())

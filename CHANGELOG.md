@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.4.3
+
+- `+` moves the focused module one place down in its column; from the bottom it goes to the top. It replaces `[` and `]`, which are hard to type on many keyboards and phones.
+
 ## 0.4.2
 
 - The module list (`m`) has a line between modules, like a table.

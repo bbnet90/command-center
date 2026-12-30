@@ -94,7 +94,7 @@ def test_focus_order_layout_and_theme(monkeypatch):
             await p.press("left")
             assert app.focused is left
             app.sections[0].focus()
-            await p.press("right_square_bracket")
+            await p.press("plus")
             assert [s.key for s in app.sections] == ["b", "a"]
             await p.press("t")
             assert app.theme == "mavi"
