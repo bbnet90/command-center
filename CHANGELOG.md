@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Now Playing works on Android (Termux) through Termux:API: it shows the title, artist and app from the music app's notification. The block says what is missing when Termux:API or its notification access is not there.
+
+- The Now Playing block is only as tall as its text plus one empty line above and below, and leaves out the progress bar when the player does not report a length.
+
+- The assistant block is hidden until it is switched on in the preferences (`o`) and a model is connected.
+
+- A catalog entry can name systems a module does not run on (`unsupported = ["android"]`). There, the catalog shows a warning and the module cannot be installed.
+
 - The catalog shows the download size next to a module's description (`| 7.3 MB`), and again before installing, when the catalog entry has the new optional `size` field (bytes).
 
 - Add `command-center uninstall`: after a confirmation it removes the program, its modules, settings and cache. Data that modules keep (budget, items, tasks) stays. If the program cannot be removed, nothing is deleted.

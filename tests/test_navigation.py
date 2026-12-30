@@ -3,7 +3,7 @@ import asyncio
 
 import pytest
 
-from command_center import state
+from command_center import llm, state
 from command_center.shell import Dashboard, SideBlock
 from test_placement import setup
 from test_shell import entry, setup as setup_entries, until
@@ -63,7 +63,8 @@ def test_down_scrolls_to_the_end_before_leaving_the_block(monkeypatch):
 
 def test_side_columns_reach_every_block_and_are_remembered(monkeypatch):
     setup(monkeypatch, ("a", "b", "c"))
-    state.save(placements={"a": "right"})
+    state.save(placements={"a": "right"}, ai=True)
+    monkeypatch.setattr(llm, "providers", lambda: ({"demo": None}, "demo"))
 
     async def check(app, p):
         a, b, c = app.sections
@@ -173,6 +174,8 @@ def test_focused_side_block_shows_the_marker(monkeypatch):
 
 def test_rebuild_forgets_removed_modules_but_keeps_side_blocks(monkeypatch):
     setup(monkeypatch, ("a", "b"))
+    state.save(ai=True)
+    monkeypatch.setattr(llm, "providers", lambda: ({"demo": None}, "demo"))
 
     async def check(app, p):
         side = list(app.query_one("#right").query(SideBlock))[-1]

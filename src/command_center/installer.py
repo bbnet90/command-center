@@ -191,6 +191,9 @@ async def manage(action, key, yes, entries, *, env=None, runner=None, emit=line,
                 if matches:
                     emit("Benzer kimlikler: " + ", ".join(matches))
                 return 1
+            if item.blocked:
+                emit(f"! {item.title}: {item.blocked}. Kurulum yapılmadı.")
+                return 1
             managed = item.installer is not None or item.kind == "manifest"
             if not managed and item.kind != "panel":
                 emit("Bu tür henüz desteklenmiyor")

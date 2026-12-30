@@ -17,11 +17,12 @@ from textual.message import Message
 from textual.screen import ModalScreen
 from textual.widgets import Static
 
-from . import messages, state
-from .now_playing import close_mpris, get_now_playing_async
+from . import llm, messages, state
+from .now_playing import Unavailable, close_mpris, get_now_playing_async
 from .command_panels import CommandLookupError, Processes, resolve_command
 from .config import read_order, refresh_interval, settings
 from .package_process import PackageProcess
+from .paths import is_android
 from .plugins import discover, inspect_list, inspect_panel, list_entry
 from .rendering import clipped, list_lines
 from .text import clean
@@ -130,9 +131,9 @@ class LayoutScreen(ModalScreen):
 
 
 class PreferencesScreen(ModalScreen):
-    """Centered preferences window (key `o`): theme, language, module layout, quit."""
+    """Centered preferences window (key `o`): theme, language, module layout, assistant, quit."""
 
-    ROWS = ("theme", "language", "layout", "four_column", "quit")
+    ROWS = ("theme", "language", "layout", "four_column", "ai", "quit")
     BINDINGS = [("escape,o", "dismiss", "Kapat"), ("q", "app.quit", "Çık"),
                 ("up", "move(-1)", "Yukarı"), ("down", "move(1)", "Aşağı"),
                 ("left", "change(-1)", "Geri"), ("right", "change(1)", "İleri"),
@@ -157,6 +158,10 @@ class PreferencesScreen(ModalScreen):
             return messages.text("prefs_layout"), ""
         if row == "four_column":
             return messages.text("prefs_four_column"), f"‹ {'Açık' if self.app.four_column else 'Kapalı'} ›"
+        if row == "ai":
+            value = f"‹ {messages.text('on' if self.app.ai_enabled else 'off')} ›"
+            missing = "" if llm.providers()[1] else f" ({messages.text('ai_missing')})"
+            return messages.text("prefs_ai"), value + missing
         if row == "quit":
             return messages.text("prefs_quit"), ""
         raise ValueError(f"Unknown preferences row: {row}")
@@ -165,7 +170,7 @@ class PreferencesScreen(ModalScreen):
         lines = [messages.text("prefs_title"), ""]
         for position, row in enumerate(self.ROWS):
             label, value = self.row_text(row)
-            lines.append(f"{'❯ ' if position == self.index else '  '}{label:<10}{value}".rstrip())
+            lines.append(f"{'❯ ' if position == self.index else '  '}{label:<12}{value}".rstrip())
         lines += ["", messages.text("prefs_help")]
         self.query_one("#prefs", Static).update(Text("\n".join(lines)))
 
@@ -179,6 +184,10 @@ class PreferencesScreen(ModalScreen):
             self.app.step_theme(delta)
         elif row == "language":
             self.app.step_language(delta)
+        elif row == "ai":
+            self.app.ai_enabled = not self.app.ai_enabled
+            state.save(ai=self.app.ai_enabled)
+            self.app.update_assistant()
         elif row == "four_column":
             self.app.four_column = not self.app.four_column
             state.save(four_column=self.app.four_column)
@@ -396,12 +405,13 @@ class NowPlayingBlock(SideBlock):
     """Right-column block that shows the currently playing track with progress."""
 
     def __init__(self):
-        super().__init__("Şimdi çalıyor", "[--------------------]  --:-- / --:--")
+        super().__init__("Şimdi çalıyor", "şu an bir şey çalmıyor")
         self._refresh_task = None
 
     async def on_mount(self):
         SideBlock.on_mount(self)
-        await self._refresh()
+        if not is_android():  # There the first answer can take many seconds.
+            await self._refresh()
         self._refresh_task = asyncio.create_task(self._refresh_loop())
 
     async def on_unmount(self):
@@ -413,16 +423,22 @@ class NowPlayingBlock(SideBlock):
         close_mpris()
 
     async def _refresh_loop(self):
+        # On Android every refresh starts a program, so do it less often.
+        android = is_android()
+        await asyncio.sleep(0 if android else 1)
         while True:
-            await asyncio.sleep(1)
             await self._refresh()
+            await asyncio.sleep(5 if android else 1)
 
     async def _refresh(self):
         try:
             result = await get_now_playing_async()
-            lines = result.format_lines() if result else ["şu an bir şey çalmıyor"]
+            bar_width = max(5, min(20, self.content_size.width - 5))
+            lines = result.format_lines(bar_width) if result else ["şu an bir şey çalmıyor"]
             text = "\n".join(lines)
             self.update(Text(text))
+        except Unavailable as exc:
+            self.update(Text(messages.text(str(exc))))
         except Exception:
             self.update(Text("[!!!!!!!!!!!!!!!!!!!!]"))
 
@@ -446,6 +462,8 @@ class Dashboard(App):
     #sections { layout: grid; grid-size: 1; grid-rows: auto; height: auto; }
     #empty { height: auto; padding: 1 2; color: $text-muted; }
     SideBlock { border: round $secondary; height: 1fr; padding: 0 1; }
+    /* As tall as its text plus one empty line above and below. */
+    NowPlayingBlock { height: auto; max-height: 9; padding: 1 1; text-wrap: nowrap; text-overflow: ellipsis; }
     SideBlock:focus { border: round $accent; }
     Section { border: round $secondary; height: auto; min-height: 3; max-height: 12; padding: 0 1; }
     Section.pinned { height: 1fr; max-height: 100%; }
@@ -511,6 +529,7 @@ class Dashboard(App):
             selected_theme = themes.DEFAULT_THEME
         self.theme = selected_theme
         self.four_column = bool(saved.get("four_column", False))
+        self.ai_enabled = saved.get("ai") is True
         self.sections = self.make_sections(order, saved)
 
     def placements(self, saved=None):
@@ -591,7 +610,7 @@ class Dashboard(App):
             with Vertical(id="right"):
                 yield from self.column_sections("right")
                 yield NowPlayingBlock()
-                yield SideBlock("Yapay zeka", "henüz yapay zeka desteği eklenmedi")
+                yield SideBlock("Yapay zeka", "", id="assistant")
         yield Static(messages.text("too_small"), id="too-small")
         yield Static(Text(HINTS, no_wrap=True), id="hints")
 
@@ -616,6 +635,7 @@ class Dashboard(App):
             self.set_interval(self.refresh_seconds, self.auto_refresh)
         self.update_empty()
         self.update_placeholders()
+        self.update_assistant()
         self.apply_size(self.size)
         for section in self.sections:
             section.reload()
@@ -623,6 +643,14 @@ class Dashboard(App):
     def update_placeholders(self):
         has_left = bool(self.column_sections("left"))
         self.base_screen.query_one("#left-empty").display = not has_left
+
+    def update_assistant(self):
+        """Show the assistant block only when it is switched on and a model is connected."""
+        block = self.base_screen.query_one("#assistant")
+        selected = llm.providers()[1] if self.ai_enabled else None
+        block.display = selected is not None
+        if selected is not None:
+            block.update(Text(messages.text("ai_connected", name=clean(selected))))
 
     def update_empty(self):
         hint = self.base_screen.query_one("#empty", Static)
@@ -747,6 +775,7 @@ class Dashboard(App):
     async def sync_sections(self):
         self.entries = discover(self.commands)
         await self.rebuild_sections()
+        self.update_assistant()
 
     async def rebuild_sections(self):
         """Recreate every panel block in its saved column (after installs or placement changes)."""

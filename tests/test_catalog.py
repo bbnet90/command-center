@@ -250,3 +250,32 @@ def test_size_is_shown_in_the_catalog_list_and_before_installing(monkeypatch, ca
     asyncio.run(installer.manage("add", "a", False, {}, emit=lambda text, **_: rows.append(text),
                                  confirm=decline, catalog=catalog))
     assert "A | 7.3 GB" in rows
+
+
+@pytest.mark.parametrize("android", [True, False])
+def test_unsupported_module_warns_and_cannot_be_installed_only_on_android(monkeypatch, android):
+    import asyncio
+    from types import SimpleNamespace
+    from command_center import installer
+    from command_center.catalog import parse
+    monkeypatch.setenv("PREFIX", "/data/data/com.termux/files/usr" if android else "/usr")
+    modules, _ = parse(b'format = 1\n[[module]]\nid = "a"\ntitle = "A"\ndescription = "d"\nkind = "panel"\n'
+                       b'source = "demo"\nsize = 2000\nunsupported = ["android"]\n')
+    warning = "Android'de uyumlu değil"
+    assert modules["a"].summary == "d | 2.0 KB" + (f" | ! {warning}" if android else "")
+    rows, asked = [], []
+
+    async def confirm():
+        asked.append(True)
+        return False
+
+    code = asyncio.run(installer.manage("add", "a", True, {}, emit=lambda text, **_: rows.append(text),
+                                        confirm=confirm, catalog=SimpleNamespace(modules=modules, invalid={})))
+    assert (code, bool(asked)) == ((1, False) if android else (0, True))
+    assert any(warning in row for row in rows) is android
+
+
+def test_malformed_unsupported_is_rejected():
+    from command_center.catalog import parse
+    row = b'format = 1\n[[module]]\nid = "a"\ntitle = "A"\ndescription = "d"\nkind = "panel"\nsource = "demo"\n'
+    assert parse(row + b'unsupported = "android"\n') == ({}, 1)

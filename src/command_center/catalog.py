@@ -4,6 +4,7 @@ import re
 import tomllib
 from urllib.parse import unquote, urlsplit
 
+from .paths import is_android
 from .text import clean
 
 MAX_BYTES = 256 * 1024
@@ -30,6 +31,17 @@ class Module:
     executable: str | None = None
     data_file_env: str | None = None
     size: int | None = None  # Download size in bytes, for display only.
+    unsupported: tuple[str, ...] = ()  # Systems the module does not run on.
+
+    @property
+    def blocked(self) -> str:
+        """Why this module cannot be installed on this system, or an empty string."""
+        return "Android'de uyumlu değil" if "android" in self.unsupported and is_android() else ""
+
+    @property
+    def summary(self) -> str:
+        """Description with the download size and, where it applies, the compatibility warning."""
+        return self.description + self.size_label + (f" | ! {self.blocked}" if self.blocked else "")
 
     @property
     def size_label(self) -> str:
@@ -113,8 +125,11 @@ def _entry(row: dict, origin: str) -> Module:
     size = row.get("size")
     if type(size) is not int or size <= 0:
         size = None  # Only shown to the user, so a bad value does not hide the module.
+    unsupported = row.get("unsupported", [])
+    if not isinstance(unsupported, list) or not all(isinstance(name, str) for name in unsupported):
+        raise ValueError("unsupported metin listesi olmalı")
     return Module(panel_id, title, description, kind, source, ref, featured, origin, installer, digest, executable,
-                  variable, size)
+                  variable, size, tuple(unsupported))
 
 
 def parse(data: bytes, origin: str = "local", *, invalid: dict[str, str] | None = None) -> tuple[dict[str, Module], int]:

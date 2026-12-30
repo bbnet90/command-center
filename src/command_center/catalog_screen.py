@@ -69,7 +69,7 @@ class CatalogScreen(ModalScreen):
             if self.update_rows.get(item.id) and self.update_rows[item.id].status == "available":
                 badge += " · güncelleme var"
             star = "★ " if item.featured else ""
-            options.add_option(Option(Text(f"{star}{item.id} · {item.title} {badge}\n{item.description}{item.size_label}"),
+            options.add_option(Option(Text(f"{star}{item.id} · {item.title} {badge}\n{item.summary}"),
                                       id=item.id))
         if selected in self.catalog.modules:
             options.highlighted = options.get_option_index(selected)

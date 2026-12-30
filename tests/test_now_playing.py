@@ -1,13 +1,15 @@
 """MPRIS connection handling, with a fake dbus_next so no session bus is needed."""
 import asyncio
+import json
 import sys
+import time
 from types import ModuleType, SimpleNamespace
 
 import pytest
 
 from command_center import now_playing
 from command_center.shell import Dashboard, NowPlayingBlock
-from tests.test_shell import setup
+from tests.test_shell import panel, setup
 
 # Taken at import time, before conftest replaces it with a stub.
 REAL_GET_MPRIS_INFO = now_playing._get_mpris_info
@@ -140,3 +142,83 @@ def test_close_survives_missing_or_changed_private_fields(fake, private):
     vars(bus).update(private)
     now_playing._close_bus(bus)
     assert bus.closed
+
+
+SONG = {"packageName": "com.spotify.music", "title": "Şarkı", "content": "Sanatçı"}
+
+
+@pytest.fixture
+def termux(monkeypatch, tmp_path):
+    """Pretend to be Termux, with a fake termux-notification-list that runs the given shell line."""
+    monkeypatch.setenv("PREFIX", "/data/data/com.termux/files/usr")
+
+    def install(script):
+        program = tmp_path / "bin/termux-notification-list"
+        program.parent.mkdir(exist_ok=True)
+        program.write_text(f"#!/bin/sh\n{script}\n")
+        program.chmod(0o755)
+        monkeypatch.setenv("PATH", f"{program.parent}:/usr/bin:/bin")
+    return install
+
+
+async def test_android_reads_the_music_notification(termux):
+    termux(f"echo '{json.dumps([{**SONG, 'packageName': 'com.whatsapp'}, SONG])}'")
+    result = await now_playing.get_now_playing_async()
+    assert result.format_lines() == ["♪ Şarkı", "   Sanatçı", "   Uygulama: Spotify"]
+
+
+@pytest.mark.parametrize("package, found", [
+    ("com.google.android.apps.youtube.music", True), ("org.videolan.vlc", True),
+    ("com.whatsapp", False), ("com.zhiliaoapp.musically", False), ("com.termux", False), (None, False)])
+def test_android_ignores_other_notifications(package, found):
+    rows = json.dumps([{**SONG, "packageName": package}, "junk", {**SONG, "title": " "}])
+    result = now_playing._parse_notifications(rows)
+    # The last row is a music app without a title, so it never counts.
+    assert (result is not None) is found
+
+
+async def test_android_says_what_is_missing(termux, monkeypatch, tmp_path):
+    monkeypatch.setenv("PATH", str(tmp_path))
+    with pytest.raises(now_playing.Unavailable, match="no_api"):
+        await now_playing.get_now_playing_async()
+    termux("""echo '{"API_ERROR": "Failed to get active notifications"}'""")
+    with pytest.raises(now_playing.Unavailable, match="no_access"):
+        await now_playing.get_now_playing_async()
+    monkeypatch.setattr(now_playing, "_TERMUX_TIMEOUT", .2)
+    termux("sleep 30")
+    started = time.monotonic()
+    with pytest.raises(now_playing.Unavailable, match="no_access"):
+        await now_playing.get_now_playing_async()
+    assert time.monotonic() - started < 5
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX script")
+async def test_android_waiting_call_does_not_block_start_or_quit(termux, monkeypatch):
+    setup(monkeypatch, [panel("a")])
+    termux("sleep 30")
+    started = time.monotonic()
+    app = Dashboard()
+    async with app.run_test(size=(120, 40)) as p:
+        await p.pause(.3)
+        assert "bir şey çalmıyor" in str(app.query_one(NowPlayingBlock).render())
+        await p.press("q")
+    assert time.monotonic() - started < 10
+
+
+@pytest.mark.parametrize("playing, rows", [
+    (None, 1),
+    (now_playing.NowPlaying("Çok uzun bir şarkı adı " * 5, "Sanatçı", "demo", 0, 0), 3),
+    (now_playing.NowPlaying("Song", "Artist", "demo", 60_000_000, 120_000_000), 5)])
+async def test_block_is_as_tall_as_its_text_with_one_empty_line_around(monkeypatch, playing, rows):
+    setup(monkeypatch, [panel("a")])
+
+    async def current():
+        return playing
+
+    monkeypatch.setattr("command_center.shell.get_now_playing_async", current)
+    app = Dashboard()
+    async with app.run_test(size=(90, 40)) as p:
+        await p.pause(1.3)
+        block = app.query_one(NowPlayingBlock)
+        assert block.outer_size.height == rows + 4  # two empty lines and the border
+        assert block.content_size.height == rows

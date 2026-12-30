@@ -21,6 +21,16 @@ select a panel, press Enter to inspect the source and installation command,
 then press y to confirm. A verified panel appears immediately. Redirected
 input or output and `command-center --plain` select the static snapshot.
 
+## Now Playing on Android
+
+1. Install the Termux:API app from the same place as Termux (F-Droid or GitHub).
+2. Run `pkg install termux-api` in Termux.
+3. Give Termux:API notification access in the Android settings.
+
+The title, artist and app come from the music app's notification; Android does
+not give the length this way. Command Center does not show, store or send any
+other notification.
+
 ## Uninstall
 
 `command-center uninstall` removes the program, its modules, settings and cache.

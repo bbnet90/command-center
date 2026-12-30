@@ -35,7 +35,7 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
 - **Taşıma Tercihler'den yapılır** (Enes kararı, Stage 6): `o` → Yerleşim. Modül seçilir, ←→ ile Sol / Orta / Sağ sütuna atanır. Ayrı bir taşıma tuşu yoktur. Bir sütunun içindeki sıra `[` ve `]` ile değişir. Yan sütundaki paneller sütun yüksekliğini eşit paylaşır, `w/a/s/d` ile boyutlandırılır (şimdilik kaydedilmez).
 - "Şimdi çalıyor" ve "yapay zeka" blokları da diğer modüller gibi taşınabilir. Sağdan sola ya da tersine geçebilirler.
 - Varsayılan düzen ilk açılışta şu şekildedir: sol sütunda todo, sağda şimdi çalıyor ve altında yapay zeka. Bu düzen sonradan tamamen değiştirilebilir.
-- **Yapay zeka bloğu bir modüldür.** Yapay zeka modülü kurulu değilse blok "henüz yapay zeka desteği eklenmedi" yazar. Kurulduğunda kendi içeriğini kendisi sağlar.
+- **Yapay zeka bloğu bir modüldür.** Blok, Tercihler'den açılmadıkça ve bir model bağlı olmadıkça görünmez.
 
 ## 4. Boyutlandırma
 
@@ -113,12 +113,12 @@ Bu belge, yeni düzen kuralları birleştirilmiş güncel sürümdür. Önceki k
 - Tercihten 4. sütunun açılıp kapanması
 - Türkçe ve İngilizce küçük pencere uyarısı
 - İlk açılış düzeni ve sonradan düzenlemenin kalıcılığı
-- Yapay zeka modülü kurulu değilken AI bloğunun "henüz yapay zeka desteği eklenmedi" göstermesi
+- Model bağlı değilken veya Tercihler'de kapalıyken AI bloğunun gizli olması
 
 ## 12. Yapay zeka (LLM) ilkesi
 
 - Yapay zeka desteği çekirdeğin bağımlılığı değildir. Çekirdek bir model sağlayıcısı içermez ve bir model olmadan da tam çalışır.
 - Yapay zeka, kataloğdan kurulan ayrı bir modüldür. Kurulu olduğunda kendi sağlayıcısını ve AI bloğunu kendisi sağlar.
-- Çekirdek, mevcut `command_center.llm` giriş noktası sözleşmesi üzerinden sağlayıcıyı keşfeder; sağlayıcı yoksa AI bloğu yer tutucu metnini gösterir.
+- Çekirdek, mevcut `command_center.llm` giriş noktası sözleşmesi üzerinden sağlayıcıyı keşfeder; sağlayıcı yoksa AI bloğu gizli kalır.
 - Çekirdekte soru kutusu yoktur. Kullanıcı yapay zekaya soru sormak isterse bunu AI modülünün kendi arayüzünde yapar.
 - Model boyutu ve seçimi (~4B sınıfı varsayılan, daha büyük modeller için kullanıcı seçimi) modül sorumluluğundadır, çekirdeğin değil.

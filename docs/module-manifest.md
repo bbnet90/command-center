@@ -118,6 +118,9 @@ size = 3100
 `size` is optional: the download size in bytes, shown next to the description
 (`| 3.1 KB`). Include what the module downloads on its first start.
 
+`unsupported = ["android"]` is optional too: on Android the catalog then shows a
+warning and refuses to install the module. Other systems do not see it.
+
 **Author:** push the module to a public repository and open a pull request on
 `command-center-catalog` that adds this entry.
 

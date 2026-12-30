@@ -12,6 +12,16 @@ Bu sürümün kaynak kodunu indirdiysen proje klasöründe `pipx install .`
 Enter ile kaynağı ve komutu incele, y ile kurulumu onayla.
 `command-center --plain` terminale tek bir özet yazar.
 
+## Android'de "Şimdi çalıyor"
+
+1. Termux ile aynı yerden (F-Droid veya GitHub) Termux:API uygulamasını kur.
+2. Termux'ta `pkg install termux-api` çalıştır.
+3. Android ayarlarında Termux:API'ye bildirim erişimi ver.
+
+Müzik uygulamasının bildirimindeki şarkı, sanatçı ve uygulama adı gösterilir.
+Android süreyi bu yoldan vermez. Command Center diğer bildirimleri göstermez,
+kaydetmez ve hiçbir yere göndermez.
+
 ## Kaldırma
 
 `command-center uninstall` programı, modüllerini, ayarlarını ve önbelleğini

@@ -2,10 +2,13 @@
 
 MPRIS provides position/length for native players (Spotify, VLC, mpv, browsers with extension).
 pactl provides metadata only (no progress) for browsers without extension.
+On Android the title comes from the music app's notification, through Termux:API.
 """
 from __future__ import annotations
 
 import asyncio
+import json
+import re
 import shutil
 import subprocess
 import sys
@@ -13,13 +16,26 @@ from contextlib import suppress
 from dataclasses import dataclass
 from typing import Optional
 
+from .command_panels import kill_group
+from .paths import is_android
+from .text import clean
+
 # Platform check at module level
 _IS_LINUX = sys.platform.startswith("linux")
 
 _MPRIS_TIMEOUT = 3.0
+_TERMUX_TIMEOUT = 20.0  # Termux:API itself waits up to 15 seconds for the notification access.
+# Android does not say which notifications belong to a player, so go by the package name.
+_MUSIC_APP = re.compile(r"music(?!ally)|player|audio|podcast|spotify|soundcloud|deezer|tidal|fizy|muud|vlc")
+_APP_NAMES = {"com.spotify.music": "Spotify", "com.google.android.apps.youtube.music": "YouTube Music",
+              "org.videolan.vlc": "VLC", "com.sec.android.app.music": "Samsung Music"}
 # One session-bus connection, reused across refreshes, and the event loop that owns it.
 _bus = None
 _bus_loop = None
+
+
+class Unavailable(Exception):
+    """Now Playing needs something from the user; the argument is a messages key."""
 
 
 @dataclass
@@ -30,20 +46,17 @@ class NowPlaying:
     position_us: int
     length_us: int
 
-    def format_lines(self) -> list[str]:
+    def format_lines(self, bar_width: int = 20) -> list[str]:
         if not self.title:
             return ["şu an bir şey çalmıyor"]
 
         lines = [f"♪ {self.title}"]
         if self.artist:
             lines.append(f"   {self.artist}")
-        bar = format_progress_bar(self.position_us, self.length_us)
-        lines.append(f"   {bar}")
+        if self.length_us > 0:  # Without a length there is no progress to show.
+            lines.append(f"   {format_progress_bar(self.position_us, self.length_us, bar_width)}")
+            lines.append(f"   {format_time(self.position_us)} / {format_time(self.length_us)}")
         lines.append(f"   Uygulama: {self.app}")
-
-        pos = format_time(self.position_us)
-        length = format_time(self.length_us)
-        lines.append(f"   {pos} / {length}")
 
         return lines
 
@@ -299,8 +312,49 @@ def _parse_pactl_output(output: str) -> Optional[NowPlaying]:
     return best
 
 
+def _parse_notifications(output: str) -> Optional[NowPlaying]:
+    """Find a music app in the output of termux-notification-list."""
+    try:
+        rows = json.loads(output)
+    except ValueError:
+        rows = None
+    if not isinstance(rows, list):  # Termux:API answers with an API_ERROR object without the access.
+        raise Unavailable("now_playing_no_access")
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        package, title, content = (row.get(key) for key in ("packageName", "title", "content"))
+        if (isinstance(package, str) and _MUSIC_APP.search(package.lower())
+                and isinstance(title, str) and clean(title).strip()):
+            return NowPlaying(title=" ".join(clean(title).split()),
+                              artist=" ".join(clean(content).split()) if isinstance(content, str) else "",
+                              app=_APP_NAMES.get(package, clean(package)), position_us=0, length_us=0)
+    return None
+
+
+async def _get_android_info() -> Optional[NowPlaying]:
+    program = shutil.which("termux-notification-list")
+    if program is None:
+        raise Unavailable("now_playing_no_api")
+    # Not a thread: a waiting call must be cancellable, or it would hold up quitting.
+    proc = await asyncio.create_subprocess_exec(program, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                                stderr=subprocess.DEVNULL, start_new_session=True)
+    try:
+        async with asyncio.timeout(_TERMUX_TIMEOUT):
+            output, _ = await proc.communicate()
+    except TimeoutError:
+        raise Unavailable("now_playing_no_access") from None
+    finally:
+        if proc.returncode is None:
+            kill_group(proc)
+    return _parse_notifications(output.decode("utf-8", errors="replace"))
+
+
 async def get_now_playing_async() -> Optional[NowPlaying]:
     """Return currently playing media system-wide. Async version with MPRIS support on Linux."""
+    if is_android():
+        return await _get_android_info()
+
     # Only attempt MPRIS on Linux
     if not sys.platform.startswith("linux"):
         # Not on Linux - use pactl fallback
