@@ -6,6 +6,12 @@ Command Center is a local-first terminal dashboard for Python 3.11+. Installed
 Python packages and configured commands supply independent panels. A slow panel
 loads in the background. A failed refresh keeps its last successful snapshot.
 
+![Dashboard with tasks, budget, home inventory and disk cleaner panels](docs/images/dashboard.png)
+
+![Module catalog](docs/images/modules.png)
+
+The pictures show made-up data.
+
 ## Installation and first run
 
 With pipx and Git installed, run:

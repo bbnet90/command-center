@@ -1,5 +1,9 @@
 # Command Center
 
+![Görev, bütçe, ev eşyası ve disk temizliği panelleri olan pano](docs/images/dashboard.png)
+
+Resimdeki veriler uydurmadır.
+
 Python 3.11 veya üstü, Git ve pipx ile terminal panosunu kurup aç:
 
 ```sh
